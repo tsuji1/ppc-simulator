@@ -49,6 +49,7 @@ pslug=$(slugify "$parity")
 awk -F, '
   FNR == 1 { next }
   FILENAME ~ /_static_l\.csv$/ { mine[$2 "," $4] = $8; next }
+  $3 !~ /^L=/ { next }
   { sub(/^L=/, "", $3); key = $4 "," $3; n++; if (!(key in mine)) { print "missing " key; bad++ } else if (mine[key] != $7) { print "differ " key " explore=" $7 " match_breakdown=" mine[key]; bad++ } }
   END { printf "compared %d (capacity, L) pairs, %d mismatches\n", n, bad; exit bad > 0 }
 ' "$out/csv/${pslug}_static_l.csv" "$out/parity/${pslug}_static.csv" | tee "$out/parity/check.txt"
