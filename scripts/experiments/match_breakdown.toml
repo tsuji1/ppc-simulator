@@ -1,0 +1,32 @@
+# #163: オーバーマッチ・アンダーマッチが VPC のミスをどれだけ増やしているか。実 trace 11 本（先頭 10M packet）、
+# 総 entry 数 4K〜64K、8-way、direct index。L は先頭 1M で選ぶ（本番の評価と同じ）。
+# 入力は run 20261113-114416-30d4a9（banana）の dstleaf（index_probe_explore -export）。
+# banana で実行する: researchctl run ~/yuzugon/worktrees/osada-issue163/scripts/experiments/match_breakdown.toml
+name = "match-breakdown"
+issue = 163
+note = "VPC のミスをオーバーマッチ・アンダーマッチに分ける（オラクルで片方ずつ消す構成、FA LRU との比較、重複・集中の量）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue163"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+]
+outputs = ["out/match_breakdown"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/match_breakdown/"]
+
+[[steps]]
+name = "sweep"
+argv = [
+  "nice", "-n", "10", "bash", "scripts/run_match_breakdown.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "out/match_breakdown",
+  "3",
+]
