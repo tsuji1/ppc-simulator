@@ -57,6 +57,7 @@ type options struct {
 	resultJSON      string
 	breakdownJSON   string
 	breakdownWindow uint64
+	matchBreakdown  bool
 }
 
 // configResult は -result-json に書く 1 構成分。result は本体 simulator と同じ形式（StatDetail に DepthSum など）。
@@ -109,6 +110,7 @@ type runState struct {
 	cumulativePackets uint64
 	cumulativeHits    uint64
 	windowCounters    []windowCounter
+	lastHit           bool // 直前の packet が hit したか（-match-breakdown）
 }
 
 type windowCounter struct {
@@ -203,7 +205,13 @@ func main() {
 			if breakdown != nil {
 				breakdown.observe(packet)
 			}
-			return processMinPacket(writer, opts, startedAt, runs, packet)
+			if err := processMinPacket(writer, opts, startedAt, runs, packet); err != nil {
+				return err
+			}
+			if breakdown != nil {
+				breakdown.afterPacket(runs)
+			}
+			return nil
 		})
 		if err != nil {
 			fatalf("process trace: %v", err)
@@ -283,6 +291,7 @@ func parseOptions() (options, error) {
 	flag.StringVar(&opts.resultJSON, "result-json", "", "write the whole-run simulator result (StatDetail) of each config as JSON (warm mode only)")
 	flag.StringVar(&opts.breakdownJSON, "breakdown-json", "", "write the miss breakdown (fully associative LRU, first references) and set load of each PS config as JSON (warm mode only)")
 	flag.Uint64Var(&opts.breakdownWindow, "breakdown-window", 100000, "packets per window for the set load of -breakdown-json")
+	flag.BoolVar(&opts.matchBreakdown, "match-breakdown", false, "with -breakdown-json: classify each PS config's misses (first, dup_first, conflict, capacity) and the cause of evictions (set concentration / duplicate copies, #163)")
 	flag.Parse()
 
 	if opts.ruleFile == "" {
@@ -344,8 +353,9 @@ func parseOptions() (options, error) {
 	for _, indexType := range opts.psIndexTypes {
 		// 100+L (L=0..32) is the direct prefix index (cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE)
 		direct := indexType >= cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE && indexType <= cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE+32
-		if (indexType < 0 || indexType > 24) && !direct && indexType != cache.CACHE_INDEX_TYPE_IDEAL_ENTRY {
-			return opts, fmt.Errorf("PS cache index type must be 0..24, 50 (ideal-entry) or 100..132: %d", indexType)
+		_, _, _, match := cache.DecodeMatchIndexType(indexType) // #163: 51、1100〜1532
+		if (indexType < 0 || indexType > 24) && !direct && !match && indexType != cache.CACHE_INDEX_TYPE_IDEAL_ENTRY {
+			return opts, fmt.Errorf("PS cache index type must be 0..24, 50 (ideal-entry), 51, 100..132 or 1101..1532 (#163): %d", indexType)
 		}
 	}
 	opts.cacheTagLength, err = parseCacheTagLength(rawCacheTagLength)
@@ -871,6 +881,7 @@ func processMinPacket(writer *csv.Writer, opts options, startedAt time.Time, run
 	for i := range runs {
 		run := &runs[i]
 		hit := run.sim.Process(packet, false)
+		run.lastHit = hit
 		run.cumulativePackets++
 		if hit {
 			run.cumulativeHits++

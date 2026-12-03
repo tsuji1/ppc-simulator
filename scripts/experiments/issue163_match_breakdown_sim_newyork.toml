@@ -1,0 +1,39 @@
+# #163: VPC の set 集中・重複格納がミスをどれだけ増やしているかを、本体（windowed_hitrate、UnifiedCache）で測る。
+# まず New York だけ。修論の条件（16-way、格納 prefix 長 /1〜/24）、L の候補は本体の掃引と同じ /8〜/24、先頭 1M で選ぶ。
+# index は direct（本番の VPC）と CRC32（対照。Oracle と同じ hash）の両方。
+# phase1 の direct の hit 数は #152 の本体の掃引（run 20261202-122945-95e497）と照合し、違えば止まる。
+# banana で実行する: researchctl run ~/yuzugon/worktrees/osada-issue163/scripts/experiments/issue163_match_breakdown_sim_newyork.toml
+name = "match-breakdown-sim-newyork"
+issue = 163
+note = "#163 本体で set 集中・重複格納を測る（New York、16-way、/1〜/24、L /8〜/24、direct と CRC32、追い出しの原因）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue163"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rrc11.bview.20190117.1600.unique.rule",
+  "run:20261202-122945-95e497/outputs/out/final_entry_tag_1_24_16way/hitrate",
+]
+outputs = ["out/issue163_match_breakdown_sim_newyork"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+TAG_LENGTH = "1-24"
+LMIN = "8"
+LMAX = "24"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep"
+argv = [
+  "bash", "scripts/run_match_breakdown_sim.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "New York",
+  "out/issue163_match_breakdown_sim_newyork",
+  "10",
+  "run:20261202-122945-95e497/outputs/out/final_entry_tag_1_24_16way/hitrate",
+]

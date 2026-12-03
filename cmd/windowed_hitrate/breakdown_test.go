@@ -87,7 +87,11 @@ func runBreakdown(t *testing.T, opts options) ([]runState, breakdownJSON) {
 	writer := csv.NewWriter(io.Discard)
 	if _, err := processTrace(opts, table, func(p *cache.MinPacket) error {
 		b.observe(p)
-		return processMinPacket(writer, opts, time.Now(), runs, p)
+		if err := processMinPacket(writer, opts, time.Now(), runs, p); err != nil {
+			return err
+		}
+		b.afterPacket(runs)
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}

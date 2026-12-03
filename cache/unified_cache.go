@@ -31,6 +31,52 @@ const CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE = 100
 // index していた（同じ entry が複数の set に入りうる）。2 は既存結果の再現のために残す。
 const CACHE_INDEX_TYPE_IDEAL_ENTRY = 50
 
+// #163: VPC の重複格納（p < L で 1 entry が複数 set に入る）と set 集中（p > L で同じ L prefix の下の entry が
+// 1 set に集まる）を消した比較用の index。p は挿入する entry の長さ（idealEntryLength、Oracle と同じ）で、
+// 検索の前には分からない（作れない方式）。set を選ぶ長さ n だけを変え、n bit の prefix から set を選ぶ。
+const (
+	CACHE_INDEX_TYPE_ENTRY_DIRECT        = 51   // n = p、direct（Oracle の direct 版）
+	CACHE_INDEX_TYPE_NO_DUP_DIRECT_BASE  = 1100 // +L: n = min(p, L)、direct（重複格納なし）
+	CACHE_INDEX_TYPE_NO_CONC_DIRECT_BASE = 1200 // +L: n = max(p, L)、direct（set 集中なし）
+	CACHE_INDEX_TYPE_NO_DUP_CRC_BASE     = 1300 // +L: n = min(p, L)、CRC32
+	CACHE_INDEX_TYPE_NO_CONC_CRC_BASE    = 1400 // +L: n = max(p, L)、CRC32
+	CACHE_INDEX_TYPE_PREFIX_CRC_BASE     = 1500 // +L: n = L、CRC32（VPC の CRC32 版。CacheIndexType=L と同じ値）
+)
+
+// DecodeMatchIndexType は #163 の index type を (種類, L, CRC32 か) に分ける。種類は entry・no-dup・no-conc・prefix。
+func DecodeMatchIndexType(t int) (kind string, l int, crc bool, ok bool) {
+	if t == CACHE_INDEX_TYPE_ENTRY_DIRECT {
+		return "entry", 0, false, true
+	}
+	bases := []struct {
+		base int
+		kind string
+		crc  bool
+	}{
+		{CACHE_INDEX_TYPE_NO_DUP_DIRECT_BASE, "no-dup", false},
+		{CACHE_INDEX_TYPE_NO_CONC_DIRECT_BASE, "no-conc", false},
+		{CACHE_INDEX_TYPE_NO_DUP_CRC_BASE, "no-dup", true},
+		{CACHE_INDEX_TYPE_NO_CONC_CRC_BASE, "no-conc", true},
+		{CACHE_INDEX_TYPE_PREFIX_CRC_BASE, "prefix", true},
+	}
+	for _, b := range bases {
+		if t >= b.base+1 && t <= b.base+32 {
+			return b.kind, t - b.base, b.crc, true
+		}
+	}
+	return "", 0, false, false
+}
+
+// UnifiedEntryKey は entry の長さと network（上位 Length bit、右詰め）。
+type UnifiedEntryKey struct {
+	Length  uint8
+	Network uint32
+}
+
+// UnifiedInsertObserver は、entry を set に入れるたびに呼ばれる（#163 の追い出しの原因の記録）。
+// victim は追い出した entry（hasVictim=false なら空いていた way に入った）。呼ばれた時点で set には inserted が入っている。
+type UnifiedInsertObserver func(set uint, inserted UnifiedEntryKey, victim UnifiedEntryKey, hasVictim bool)
+
 const (
 	CACHE_INDEX_TYPE_WINDOW_DIRECT_BASE = 20000
 	CACHE_INDEX_TYPE_WINDOW_XOR_BASE    = 30000
@@ -90,7 +136,8 @@ func DefaultUnifiedCacheIndexConfig() UnifiedCacheIndexConfig {
 }
 
 type UnifiedCache struct {
-	Sets                          []UnifiedCacheLine // len(Sets) = Size / Way, each size == Way
+	Sets                          []UnifiedCacheLine    // len(Sets) = Size / Way, each size == Way
+	InsertObserver                UnifiedInsertObserver // nil でなければ entry を入れるたびに呼ぶ（#163）
 	Way                           uint
 	Size                          uint
 	MainSize                      uint
@@ -608,6 +655,27 @@ func (cache *UnifiedCache) setIdxForType(f *FiveTuple, idxType int, skew bool) u
 		}
 	}
 
+	if kind, l, crc, ok := DecodeMatchIndexType(idxType); ok {
+		p := int(cache.idealEntryLength(f))
+		n := l
+		switch kind {
+		case "entry":
+			n = p
+		case "no-dup":
+			n = min(p, l)
+		case "no-conc":
+			n = max(p, l)
+		}
+		var v uint32
+		if n > 0 {
+			v = f.DstIP >> (32 - n)
+		}
+		if crc || skew {
+			return cache.hashSetIdx(v, skew)
+		}
+		return uint(v) & (maxSetIdx - 1)
+	}
+
 	if directPrefixLen, ok := directPrefixIndexLength(idxType); ok {
 		if directPrefixLen == 0 {
 			return 0
@@ -1024,6 +1092,16 @@ func (cache *UnifiedCache) placementSetIndex(f *FiveTuple, cacheLength int) uint
 
 func (cache *UnifiedCache) cacheAtSetWithLength(setIdx uint, f *FiveTuple, cacheLength uint8) []*FiveTuple {
 	evicted, bank := cache.Sets[setIdx].CacheFiveTupleWithLengthAndBank(f, cacheLength)
+	if cache.InsertObserver != nil {
+		line := &cache.Sets[setIdx]
+		inserted := UnifiedEntryKey{Length: cacheLength, Network: f.DstIP >> (32 - cacheLength)}
+		var victim UnifiedEntryKey
+		hasVictim := line.lastReplaced.FiveTuple != (FiveTuple{})
+		if hasVictim {
+			victim = UnifiedEntryKey{Length: line.lastReplaced.Length, Network: line.lastReplaced.FiveTuple.DstIP >> (32 - line.lastReplaced.Length)}
+		}
+		cache.InsertObserver(setIdx, inserted, victim, hasVictim)
+	}
 	if bank == 0 {
 		cache.MainWriteCount++
 	} else {

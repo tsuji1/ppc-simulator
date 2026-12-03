@@ -30,6 +30,17 @@ type UnifiedCacheLine struct {
 	SecondMissIPCount [33]map[uint32]uint32
 	parentIndex       uint
 	BaseSize          uint
+	// 直前の挿入で追い出した entry（空いていた way なら空の entry）。UnifiedCache.InsertObserver に渡す（#163）
+	lastReplaced UnifiedCacheLineEntry
+}
+
+// ResidentKeys は set に入っている entry の (長さ, network 右詰め) を返す（#163）。
+func (cache *UnifiedCacheLine) ResidentKeys() []UnifiedEntryKey {
+	keys := make([]UnifiedEntryKey, 0, len(cache.Entries))
+	for k := range cache.Entries {
+		keys = append(keys, UnifiedEntryKey{Length: k.Length, Network: k.Network >> (32 - k.Length)})
+	}
+	return keys
 }
 
 type UnifiedCacheLineEntry struct {
@@ -337,6 +348,7 @@ func (cache *UnifiedCacheLine) cacheFiveTupleWithLength(f *FiveTuple, cacheLengt
 
 	oldestElem := cache.victimForLength(cacheLength)
 	replacedEntry := cache.removeElement(oldestElem)
+	cache.lastReplaced = replacedEntry
 	evictedFiveTuples = append(evictedFiveTuples, cache.cascadeEvictAncestors(replacedEntry)...)
 
 	newEntry := cache.newEntry(f, cacheLength)
