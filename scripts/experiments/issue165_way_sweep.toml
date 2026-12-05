@@ -1,0 +1,62 @@
+# #165 感度分析 B3: way 数（4・8・32）を変えて、総 entry 数 4K〜64K の掃引をやり直す。16-way は run 20261202-122945-95e497 を使う。
+# ほかは final_entry_tag_1_24_16way.toml と同じ: VPC は /1〜/24、L は /8〜/24 の direct（先頭 1M で選ぶのは集計側）、
+# MPC は /24+/18（各層に半分ずつ、CRC32 と direct）、VPC-Oracle は ideal-entry（50）、先頭 10M packet、実 trace 11 本と FlowBench 3 本。
+# メモリ（1 本 2〜4 GB）のため、ほかの大きい job と並べない。
+# banana で実行する: researchctl run ~/yuzugon/worktrees/osada-issue152/scripts/experiments/issue165_way_sweep.toml
+name = "way-sweep"
+issue = 165
+note = "#165 B3 way 数 4・8・32 で総 entry 数 4K〜64K の掃引（VPC /1〜/24）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue152"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+]
+outputs = ["out/issue165_way_sweep"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+CAPACITIES = "4096 8192 16384 32768 65536"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep-way4"
+argv = [
+  "env", "WAY=4",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_way_sweep/way4",
+  "8",
+]
+
+[[steps]]
+name = "sweep-way8"
+argv = [
+  "env", "WAY=8",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_way_sweep/way8",
+  "8",
+]
+
+[[steps]]
+name = "sweep-way32"
+argv = [
+  "env", "WAY=32",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_way_sweep/way32",
+  "8",
+]
