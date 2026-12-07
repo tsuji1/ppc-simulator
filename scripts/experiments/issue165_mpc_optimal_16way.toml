@@ -1,0 +1,41 @@
+# #165 C: MPC の trace 別最適構成（ミス率が最小の /24+/n と容量配分）だけを、StatDetail（電力の計算に使う）付きで回し直す。
+# 構成は research-routing-table-cache の scripts/select_mpc_optimal_configs.py が #113 の集計（run 20261207-175815-91547f）から
+# 選んだもの（run 20261208-014902-64067e の mpc_optimal.tsv）。条件は #113 の掃引（run 20261207-135532-9e69c7）と同じ:
+# 16-way、CRC32 index、総 entry 数 4K〜64K、実 trace 11 本 + FlowBench（-rd 0.70 1 -fd 1 1、seed 1〜3）、先頭 10M packet。
+# hit 数は #113 の掃引と一致するはず（集計側で確かめる）。
+# banana で実行する: researchctl run scripts/experiments/issue165_mpc_optimal_16way.toml
+name = "mpc-optimal-16way"
+issue = 165
+note = "#165 C MPC の trace 別最適構成を StatDetail 付きで回す（16-way、CRC、4K〜64K）"
+cwd = "/home/tsuji/yuzugon/osada-ppc-simulator"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "run:20261208-014902-64067e/outputs/out/mpc_optimal_configs/mpc_optimal.tsv",
+]
+outputs = ["out/issue165_mpc_optimal_16way"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+CAPACITIES = "4096 8192 16384 32768 65536"
+MP_INDEXES = "crc"
+RESULT_JSON = "1"
+CONFIG_LIST = "/home/tsuji/yuzugon/research-runs/20261208-014902-64067e/outputs/out/mpc_optimal_configs/mpc_optimal.tsv"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep"
+argv = [
+  "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_mpc_optimal_16way",
+  "8",
+]

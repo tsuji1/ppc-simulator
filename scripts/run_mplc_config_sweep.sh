@@ -20,6 +20,9 @@
 #   PACKETS     1 trace で使う packet 数（既定 10000000）
 #   WAY         way 数（既定 8。修論の評価条件は 16）
 #   GO          go のパス（PATH にないとき）
+#   CONFIG_LIST trace・総 entry 数ごとに回す構成を決めるとき（#165）。TSV: label <TAB> 総 entry 数 <TAB> -mp-configs の値
+#               （4 列目以降は無視）。指定すると NS・SHARES の一覧の代わりにこの構成だけを回し、一覧に無い組は回さない
+#   RESULT_JSON 1 で results/<slug>_<容量>_<index>.json に StatDetail（電力の計算に使う）を出す（既定 0。1 構成 50MB ほど）
 # 各構成について先頭 1M の window と全体（PACKETS）の hit を出す。/24 層だけの 1 層構成（24:総 entry 数）も比較用に入れる。
 # 最適構成の選択は集計側（research-routing-table-cache の scripts/summarize_mplc_config_sweep.py）で行う。
 set -euo pipefail
@@ -39,6 +42,8 @@ fb_rd=${FB_RD:-"0.70 1"}
 fb_fd=${FB_FD:-"1 1"}
 packets=${PACKETS:-10000000}
 way=${WAY:-8}
+config_list=${CONFIG_LIST:+$(realpath "$CONFIG_LIST")}
+result_json=${RESULT_JSON:-0}
 # VPC 用の tag 長（MPC だけの掃引では使わないが、windowed_hitrate は way 数ぶん並べないと止まる）
 tag_length=$(printf "1-24,%.0s" $(seq "$way")); tag_length=${tag_length%,}
 script_dir=$(cd "$(dirname "$0")" && pwd)
@@ -49,7 +54,7 @@ if [[ -n $fb_seeds && ! -f $fib_flowbench/src/fib_flowbench/cli.py ]]; then
   exit 1
 fi
 
-mkdir -p "$out_dir"/{hitrate,logs,traces}
+mkdir -p "$out_dir"/{hitrate,results,logs,traces}
 out_dir=$(cd "$out_dir" && pwd)
 # FlowBench の trace は大きいので一時 directory に置き、終わったら消す（同じ条件で再生成できる。sha256 は残す）
 tmp=$(mktemp -d)
@@ -67,6 +72,9 @@ trap 'rm -rf "$tmp"' EXIT
   echo "way $way"
   echo "packets $packets"
   echo "flowbench -rd $fb_rd -fd $fb_fd seeds $fb_seeds"
+  if [[ -n $config_list ]]; then
+    echo "config_list $config_list $(sha256sum "$config_list" | cut -d' ' -f1)"
+  fi
 } > "$out_dir/versions.txt"
 
 mkdir -p "$tmp/bin"
@@ -119,11 +127,24 @@ one() {
   local label=$1 trace=$2 rule=$3 cap=$4 index=$5
   local slug list
   slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9.-' '_')
-  list=$(awk -F'\t' -v c="$cap" '$1 == c {print $2}' "$configs_file")
+  if [[ -n $config_list ]]; then
+    list=$(awk -F'\t' -v l="$label" -v c="$cap" '$1 == l && $2 == c {print $3}' "$config_list")
+    if [[ -z $list ]]; then
+      echo "skip $label $cap（CONFIG_LIST に無い）"
+      return 0
+    fi
+  else
+    list=$(awk -F'\t' -v c="$cap" '$1 == c {print $2}' "$configs_file")
+  fi
+  local extra=()
+  if [[ $result_json == 1 ]]; then
+    extra+=(-result-json "$out_dir/results/${slug}_${cap}_$index.json")
+  fi
   "$tmp/bin/windowed_hitrate" -rulefile "$rule" -trace "$trace" -max "$packets" \
     -windows 1000000,"$packets" -progress-interval 0 -way "$way" -cache-tag-length "$tag_length" \
     -mp-configs "$list" -mp-index "$index" -ps-index-types none \
     -output-dir "$out_dir/hitrate" -output-csv "$out_dir/hitrate/${slug}_${cap}_$index.csv" \
+    "${extra[@]}" \
     > "$out_dir/logs/${slug}_${cap}_$index.log" 2>&1 || {
     echo "失敗 $label $cap $index（logs/${slug}_${cap}_$index.log）" >&2
     tail -3 "$out_dir/logs/${slug}_${cap}_$index.log" >&2
@@ -134,7 +155,7 @@ one() {
   echo "done $label $cap $index $(date -Iseconds)"
 }
 export -f one
-export tmp out_dir packets way tag_length configs_file
+export tmp out_dir packets way tag_length configs_file config_list result_json
 
 : > "$out_dir/hitrate/labels.tsv"
 # 大きい容量（時間・メモリが大きい）から先に流す
