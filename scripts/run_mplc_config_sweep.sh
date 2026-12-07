@@ -39,6 +39,8 @@ fb_rd=${FB_RD:-"0.70 1"}
 fb_fd=${FB_FD:-"1 1"}
 packets=${PACKETS:-10000000}
 way=${WAY:-8}
+# VPC 用の tag 長（MPC だけの掃引では使わないが、windowed_hitrate は way 数ぶん並べないと止まる）
+tag_length=$(printf "1-24,%.0s" $(seq "$way")); tag_length=${tag_length%,}
 script_dir=$(cd "$(dirname "$0")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 fib_flowbench=$repo_dir/third_party/fib-flowbench
@@ -119,16 +121,20 @@ one() {
   slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9.-' '_')
   list=$(awk -F'\t' -v c="$cap" '$1 == c {print $2}' "$configs_file")
   "$tmp/bin/windowed_hitrate" -rulefile "$rule" -trace "$trace" -max "$packets" \
-    -windows 1000000,"$packets" -progress-interval 0 -way "$way" \
+    -windows 1000000,"$packets" -progress-interval 0 -way "$way" -cache-tag-length "$tag_length" \
     -mp-configs "$list" -mp-index "$index" -ps-index-types none \
     -output-dir "$out_dir/hitrate" -output-csv "$out_dir/hitrate/${slug}_${cap}_$index.csv" \
-    > "$out_dir/logs/${slug}_${cap}_$index.log" 2>&1
+    > "$out_dir/logs/${slug}_${cap}_$index.log" 2>&1 || {
+    echo "失敗 $label $cap $index（logs/${slug}_${cap}_$index.log）" >&2
+    tail -3 "$out_dir/logs/${slug}_${cap}_$index.log" >&2
+    return 255  # xargs を止める
+  }
   # 集計で trace の表示名に使う（同時に書くので 1 行ずつ追記する）
   printf '%s\t%s\t%s\t%s\n' "${slug}_${cap}_$index.csv" "$label" "$cap" "$index" >> "$out_dir/hitrate/labels.tsv"
   echo "done $label $cap $index $(date -Iseconds)"
 }
 export -f one
-export tmp out_dir packets way configs_file
+export tmp out_dir packets way tag_length configs_file
 
 : > "$out_dir/hitrate/labels.tsv"
 # 大きい容量（時間・メモリが大きい）から先に流す
