@@ -18,6 +18,7 @@
 #   FB_RD       FlowBench の -rd（既定 "0.70 1"）
 #   FB_FD       FlowBench の -fd（既定 "1 1"）
 #   PACKETS     1 trace で使う packet 数（既定 10000000）
+#   WAY         way 数（既定 8。修論の評価条件は 16）
 #   GO          go のパス（PATH にないとき）
 # 各構成について先頭 1M の window と全体（PACKETS）の hit を出す。/24 層だけの 1 層構成（24:総 entry 数）も比較用に入れる。
 # 最適構成の選択は集計側（research-routing-table-cache の scripts/summarize_mplc_config_sweep.py）で行う。
@@ -37,7 +38,7 @@ fb_seeds=${FB_SEEDS-"1 2 3"}
 fb_rd=${FB_RD:-"0.70 1"}
 fb_fd=${FB_FD:-"1 1"}
 packets=${PACKETS:-10000000}
-way=8
+way=${WAY:-8}
 script_dir=$(cd "$(dirname "$0")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 fib_flowbench=$repo_dir/third_party/fib-flowbench
