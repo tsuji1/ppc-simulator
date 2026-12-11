@@ -176,3 +176,85 @@ func TestWriteResultJSON(t *testing.T) {
 		}
 	}
 }
+
+// #165: CRC32 prefix index（40000+L）を -ps-index-types に渡せる。
+func TestValidPSIndexType(t *testing.T) {
+	for _, ok := range []int{0, 18, 24, 50, 100, 118, 132, 40001, 40018, 40032} {
+		if !validPSIndexType(ok) {
+			t.Errorf("%d は受け付けるはず", ok)
+		}
+	}
+	for _, ng := range []int{25, 49, 99, 133, 40000, 40033, 40118, 20018, 30018} {
+		if validPSIndexType(ng) {
+			t.Errorf("%d は受け付けないはず", ng)
+		}
+	}
+}
+
+// #165: CRC32 prefix index（40018）の PS を回せて、id が ps-index40018-cap{容量} になる。
+func TestRunCRCPrefixIndex(t *testing.T) {
+	dir := t.TempDir()
+	rule := filepath.Join(dir, "rule.txt")
+	trace := filepath.Join(dir, "trace.txt")
+	if err := os.WriteFile(rule, []byte("0.0.0.0 0 0\n10.0.0.0 8 1\n10.1.0.0 16 2\n192.168.1.0 24 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for i := 0; i < 30; i++ {
+		dst := []string{"10.1.2.3", "10.9.9.9", "192.168.1.7"}[i%3]
+		lines = append(lines, "0 0 1.1.1.1 "+dst+" tcp 1 2")
+	}
+	if err := os.WriteFile(trace, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opts := options{
+		ruleFile: rule, trace: trace, way: 8, windows: []uint64{10}, insertionPolicy: "exclusive",
+		mpIndexes:      []string{"crc"},
+		psCapacity:     32,
+		psIndexTypes:   []int{cache.CACHE_INDEX_TYPE_WINDOW_CRC_BASE + 18},
+		cacheTagLength: [][2]int{{1, 24}, {1, 24}, {1, 24}, {1, 24}, {1, 24}, {1, 24}, {1, 24}, {1, 24}},
+		resultJSON:     filepath.Join(dir, "result.json"),
+	}
+	table, err := loadRoutingTable(rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configs, err := buildConfigSpecs(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(configs) != 1 || configs[0].id != "ps-index40018-cap32" {
+		t.Fatalf("構成 = %+v, want ps-index40018-cap32 の 1 つ", configs)
+	}
+	runs, err := buildWarmRuns(configs, opts, table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := csv.NewWriter(io.Discard)
+	if _, err := processTrace(opts, table, func(p *cache.MinPacket) error {
+		return processMinPacket(writer, opts, time.Now(), runs, p)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeResultJSON(opts, runs); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(opts.resultJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []struct {
+		ConfigID string `json:"config_id"`
+		Result   struct {
+			Processed int
+			Hit       int
+		} `json:"simulator_result"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	// 宛先は 3 つ（/16・/8・/24 の entry）なので、最初の 3 packet だけがミスになる
+	if len(got) != 1 || got[0].Result.Processed != 30 || got[0].Result.Hit != 27 {
+		t.Fatalf("結果 = %+v, want Processed 30・Hit 27", got)
+	}
+}
