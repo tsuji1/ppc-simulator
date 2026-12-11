@@ -245,6 +245,25 @@ func main() {
 	fmt.Printf("parse errors: %d\n", stats.parseErrorPackets)
 }
 
+// validPSIndexType は -ps-index-types に渡せる CacheIndexType か。
+//   - 0..24: 従来の index（L は CRC32(上位 L bit)、deprecated）
+//   - 50: ideal-entry
+//   - 100+L（L=0..32）: direct prefix index（上位 L bit の下位 bit）
+//   - 40000+L（L=1..32）: CRC32 prefix index（上位 L bit の CRC32 % set 数。window CRC の start 0・幅 L、#165）
+func validPSIndexType(indexType int) bool {
+	switch {
+	case indexType >= 0 && indexType <= 24:
+		return true
+	case indexType == cache.CACHE_INDEX_TYPE_IDEAL_ENTRY:
+		return true
+	case indexType >= cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE && indexType <= cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE+32:
+		return true
+	case indexType >= cache.CACHE_INDEX_TYPE_WINDOW_CRC_BASE+1 && indexType <= cache.CACHE_INDEX_TYPE_WINDOW_CRC_BASE+32:
+		return true
+	}
+	return false
+}
+
 func parseOptions() (options, error) {
 	opts := options{
 		outputDir:       "scripts/reports/windowed_hitrate_wide_nonanon",
@@ -342,10 +361,8 @@ func parseOptions() (options, error) {
 		}
 	}
 	for _, indexType := range opts.psIndexTypes {
-		// 100+L (L=0..32) is the direct prefix index (cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE)
-		direct := indexType >= cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE && indexType <= cache.CACHE_INDEX_TYPE_PREFIX_DIRECT_BASE+32
-		if (indexType < 0 || indexType > 24) && !direct && indexType != cache.CACHE_INDEX_TYPE_IDEAL_ENTRY {
-			return opts, fmt.Errorf("PS cache index type must be 0..24, 50 (ideal-entry) or 100..132: %d", indexType)
+		if !validPSIndexType(indexType) {
+			return opts, fmt.Errorf("PS cache index type must be 0..24, 50 (ideal-entry), 100..132 (direct prefix) or 40001..40032 (CRC32 prefix): %d", indexType)
 		}
 	}
 	opts.cacheTagLength, err = parseCacheTagLength(rawCacheTagLength)

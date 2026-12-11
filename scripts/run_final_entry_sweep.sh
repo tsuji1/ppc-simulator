@@ -132,7 +132,12 @@ one() {
     -mp-capacities "$half,$half" -mp-refbits 24,18 -mp-index direct,crc -ps-capacity "$cap" -ps-index-types "$ps_types" \
     -output-dir "$out_dir/hitrate" -output-csv "$out_dir/hitrate/${slug}_$cap.csv" \
     "${extra[@]}" \
-    > "$out_dir/logs/${slug}_$cap.log" 2>&1
+    > "$out_dir/logs/${slug}_$cap.log" 2>&1 || {
+    # xargs は 255 で止まる。失敗を見逃して success にしない（#165 の run 20261211-102935-d3d6dd は全部失敗していた）
+    echo "失敗 $label $cap（logs/${slug}_$cap.log）" >&2
+    tail -3 "$out_dir/logs/${slug}_$cap.log" >&2
+    exit 255
+  }
   # 集計で trace の表示名に使う（同時に書くので 1 行ずつ追記する）
   printf '%s\t%s\t%s\n' "${slug}_$cap.csv" "$label" "$cap" >> "$out_dir/hitrate/labels.tsv"
   echo "done $label $cap"
