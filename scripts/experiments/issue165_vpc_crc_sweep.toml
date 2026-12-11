@@ -1,0 +1,78 @@
+# #165: 修論のグラフの VPC を CRC32 index にそろえるための掃引。
+# #152 の掃引（final_entry_tag_1_24_16way.toml、run 20261202-122945-95e497）と #165 B3 の way 数の掃引
+# （issue165_way_sweep.toml、run 20261206-005531-30df84）を、VPC の index だけ CRC32 に変えて回し直す。
+# - VPC: CacheIndexType=40000+L（上位 L bit の prefix の CRC32 % set 数）、L=8..24。L は集計側で先頭 1M packet から選ぶ（direct と同じ）
+# - MPC（/24+/18、direct と CRC）・VPC-Oracle（ideal-entry、50）・trace・packet 数・FlowBench・格納 prefix 長 /1〜/24 は前の掃引と同じ
+# - 総 entry 数は修論で使う 4K〜64K だけ
+# - way 数 16（R・A・B1/B2/B4・C 用）と 4・8・32（B3 用）
+# banana で実行する: researchctl run ~/yuzugon/worktrees/osada-issue152/scripts/experiments/issue165_vpc_crc_sweep.toml
+name = "vpc-crc-sweep"
+issue = 165
+note = "#165 VPC を CRC32 index（40000+L）にして総 entry 数 4K〜64K の掃引をやり直す（16-way と B3 用の 4・8・32-way）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue152"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+]
+outputs = ["out/issue165_vpc_crc"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+VPLC_INDEX = "crc"
+CAPACITIES = "4096 8192 16384 32768 65536"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep-16way"
+argv = [
+  "env", "WAY=16",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_vpc_crc/way16",
+  "8",
+]
+
+[[steps]]
+name = "sweep-4way"
+argv = [
+  "env", "WAY=4",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_vpc_crc/way4",
+  "8",
+]
+
+[[steps]]
+name = "sweep-8way"
+argv = [
+  "env", "WAY=8",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_vpc_crc/way8",
+  "8",
+]
+
+[[steps]]
+name = "sweep-32way"
+argv = [
+  "env", "WAY=32",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_vpc_crc/way32",
+  "8",
+]
