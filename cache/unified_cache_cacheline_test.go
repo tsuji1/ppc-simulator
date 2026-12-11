@@ -974,3 +974,26 @@ func TestUnifiedCacheEpochParameterIncludesEpochLength(t *testing.T) {
 		t.Fatalf("adaptiveepochlength=%v, want 1024", parameter["adaptiveepochlength"])
 	}
 }
+
+// #165: VPC を CRC32 index で回すときは CacheIndexType=40000+L（window CRC の start 0・幅 L）を使う。
+// 上位 L bit の prefix の CRC32 % set 数になることを確かめる（direct の 100+L と同じ bit を hash する）。
+func TestUnifiedCacheCRCPrefixIndexHashesTopLBits(t *testing.T) {
+	routingTable := routingtable.RoutingTablePatriciaTrie{}
+	for _, l := range []int{8, 18, 24} {
+		cache := NewUnifiedCache(
+			4096,
+			16,
+			&routingTable,
+			CACHE_INDEX_TYPE_WINDOW_CRC_BASE+l,
+			[][2]int{{1, 24}},
+			UnifiedCacheInsertionPolicyExclusive,
+			false,
+		)
+		f := &FiveTuple{Proto: IP_TCP, DstIP: 0xC0A81234, IsLeafIndex: 24}
+		got := cache.setIdx(f)
+		want := uint(crc32.ChecksumIEEE(uint32ToBytes(0xC0A81234>>(32-l)))) % (cache.Size / cache.Way)
+		if got != want {
+			t.Fatalf("L=%d: setIdx = %d, want %d", l, got, want)
+		}
+	}
+}

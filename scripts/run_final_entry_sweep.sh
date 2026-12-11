@@ -16,6 +16,8 @@
 #   WAY         way 数（既定 8。MPLC の各層・VPLC で同じ。VPLC の -cache-tag-length は TAG_LENGTH を way 数ぶん並べる）
 #   TAG_LENGTH  VPLC に入れる entry の prefix 長の範囲（既定 9-24。1-32 で全長、#152）。MPLC には効かない
 #   IDEAL_TYPE  VPLC ideal の CacheIndexType（既定 2: leaf を 16..24 に収めて index。50: ideal-entry、入れる entry の長さで index）
+#   VPLC_INDEX  VPLC の set index（既定 direct: 上位 L bit の prefix の下位 bit、CacheIndexType=100+L。
+#               crc: 上位 L bit の prefix の CRC32 % set 数、CacheIndexType=40000+L（window CRC の start 0・幅 L）。#165）
 #   GO          go のパス（PATH にないとき）
 #   RESULT_JSON      1 で results/ に StatDetail の JSON を出す（既定 1。0 で出さない。1 構成 50MB ほどになる）
 #   BREAKDOWN_WINDOW 指定すると breakdown/<slug>_<容量>.json に、ミスの内訳（FA LRU・初回参照）と set の偏り（この packet 数の window ごと）を出す
@@ -39,6 +41,12 @@ way=${WAY:-8}
 tag_range=${TAG_LENGTH:-9-24}
 tag_length=$(printf "$tag_range,%.0s" $(seq "$way")); tag_length=${tag_length%,}
 ideal_type=${IDEAL_TYPE:-2}
+vplc_index=${VPLC_INDEX:-direct}
+case $vplc_index in
+  direct) vplc_base=100 ;;
+  crc) vplc_base=40000 ;;
+  *) echo "VPLC_INDEX は direct か crc（$vplc_index）" >&2; exit 1 ;;
+esac
 result_json=${RESULT_JSON:-1}
 breakdown_window=${BREAKDOWN_WINDOW:-}
 script_dir=$(cd "$(dirname "$0")" && pwd)
@@ -64,6 +72,7 @@ trap 'rm -rf "$tmp"' EXIT
   echo "packets $packets"
   echo "way $way"
   echo "tag-length $tag_range"
+  echo "vplc-index $vplc_index"
   echo "flowbench -rd $fb_rd -fd $fb_fd seeds $fb_seeds"
 } > "$out_dir/versions.txt"
 
@@ -94,8 +103,8 @@ if [[ -n $fb_seeds ]]; then
   done
 fi
 
-# VPLC: ideal（IDEAL_TYPE、既定 2）と direct prefix index L=8..24（100+L）
-ps_types=$ideal_type,$(seq -s, 108 124)
+# VPLC: ideal（IDEAL_TYPE、既定 2）と prefix index L=8..24（direct は 100+L、crc は 40000+L）
+ps_types=$ideal_type,$(seq -s, $((vplc_base + 8)) $((vplc_base + 24)))
 mp_configs=""
 if [[ ${IDEAL_ENTRY_ONLY:-0} == 1 ]]; then
   ps_types=50
