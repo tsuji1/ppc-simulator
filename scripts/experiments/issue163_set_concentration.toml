@@ -1,0 +1,30 @@
+# #163 セット集中を減らす index の案の比較（実 trace 11 本、16-way、/1〜/24、CRC32、4K〜64K）。banana で実行する。
+name = "set-concentration-explore"
+issue = 163
+note = "セット集中を減らす index の案（bank ごとに違う L、FIB 領域表、自動調整の領域表、victim buffer）の比較"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+]
+outputs = ["out/issue163_set_concentration"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "compare"
+argv = [
+  "bash", "scripts/run_set_concentration.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+  "out/issue163_set_concentration",
+]
