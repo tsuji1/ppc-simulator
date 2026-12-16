@@ -114,6 +114,8 @@ func oldest(ls []line) int {
 type result struct {
 	train, hits uint64
 	short       uint64 // bank 方式で、p が最小の L より短く、重複格納になる bank しか選べなかった挿入の数
+	dupInserts  uint64 // bank 方式で、同じ entry がすでに別の場所にあるのに入れた数（重複格納によるミス）
+	lines, dups uint64 // bank 方式で、最後の packet のあとの有効な entry 数と、そのうち重複している分
 }
 
 type counter struct {
@@ -192,6 +194,7 @@ func runSingle(t *trace, capacity, way, trainN int, s single) result {
 //	rr:   候補の bank を順番に選び、その中の LRU（bank をまたぐ時刻の比較が要らない）
 //	deep: 候補のうち L が最大の bank
 //	any:  p によらず全 bank で最も古いもの（重複格納を許す）
+//	anyrr: p によらず全 bank を順番に選び、その中の LRU（重複格納を許す）
 func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) result {
 	nb := len(ls)
 	w := way / nb
@@ -199,6 +202,7 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 	a := make([]line, capacity)
 	c := counter{trainN: trainN}
 	rr := 0
+	copies := map[line]uint64{} // 同じ entry（ts は 0 にそろえる）が今いくつ入っているか
 	var base [16]int
 	for i, dst := range t.dst {
 		now := uint32(i + 1)
@@ -239,6 +243,10 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 			first = rr % n
 			n = first + 1
 			rr++
+		case "anyrr":
+			first = rr % nb
+			n = first + 1
+			rr++
 		default:
 			panic("unknown policy " + policy)
 		}
@@ -249,8 +257,24 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 				best = k
 			}
 		}
+		if e := a[best]; e.mask != 0 {
+			e.ts = 0
+			if copies[e]--; copies[e] == 0 {
+				delete(copies, e)
+			}
+		}
 		m := maskOf(p)
-		a[best] = line{dst & m, m, now}
+		e := line{dst & m, m, 0}
+		if copies[e] > 0 {
+			c.dupInserts++
+		}
+		copies[e]++
+		e.ts = now
+		a[best] = e
+	}
+	for _, k := range copies {
+		c.lines += k
+		c.dups += k - 1
 	}
 	return c.result
 }
@@ -419,7 +443,7 @@ func jobs(t *trace, way, trainN int, fibDir string) ([]job, error) {
 		}
 	}
 	bank(2, all, "lru", "rr", "deep", "any")
-	bank(4, []int{8, 10, 12, 14, 16, 18, 20, 22, 24}, "lru", "rr")
+	bank(4, []int{8, 10, 12, 14, 16, 18, 20, 22, 24}, "lru", "rr", "deep", "any", "anyrr")
 	for _, g := range []int{8, 10, 12, 14, 16} {
 		if fibDir != "" {
 			tab, err := readPacked(filepath.Join(fibDir, fmt.Sprintf("fib-address-g%d.packed", g)), g)
@@ -485,11 +509,11 @@ func main() {
 	w, err := os.Create(*out)
 	die(err)
 	bw := bufio.NewWriter(w)
-	fmt.Fprintln(bw, "trace,capacity,way,family,config,packets,hits,train_packets,train_hits,short_inserts")
+	fmt.Fprintln(bw, "trace,capacity,way,family,config,packets,hits,train_packets,train_hits,short_inserts,dup_inserts,lines_end,dup_lines_end")
 	for k, r := range res {
 		j := js[k%len(js)]
-		fmt.Fprintf(bw, "%s,%d,%d,%s,%s,%d,%d,%d,%d,%d\n", *name, caps[k/len(js)], *way, j.family, j.config,
-			len(t.dst), r.hits, min(*trainN, len(t.dst)), r.train, r.short)
+		fmt.Fprintf(bw, "%s,%d,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d\n", *name, caps[k/len(js)], *way, j.family, j.config,
+			len(t.dst), r.hits, min(*trainN, len(t.dst)), r.train, r.short, r.dupInserts, r.lines, r.dups)
 	}
 	die(bw.Flush())
 	die(w.Close())

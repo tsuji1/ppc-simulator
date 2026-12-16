@@ -21,11 +21,14 @@ a = ap.parse_args()
 # (family, cap, trace) -> {config: (ミス率 %, 先頭 1M の hit 数, 先頭 1M より後のミス率 %)}
 data = collections.defaultdict(dict)
 raw = {}
+dup = {}  # bank 方式: ミスのうち重複格納による割合 %, 最後に残った entry のうち重複の割合 %
 for f in sorted(a.csv.glob("*.csv")):
     for r in csv.DictReader(f.open()):
         n, h, tn, th = (int(r[k]) for k in ("packets", "hits", "train_packets", "train_hits"))
         key = (r["trace"], int(r["capacity"]), r["family"], r["config"])
         raw[key] = (th, h)
+        if r["family"].startswith("bank"):
+            dup[key] = (100 * int(r["dup_inserts"]) / (n - h), 100 * int(r["dup_lines_end"]) / int(r["lines_end"]))
         after = 100 * ((n - tn) - (h - th)) / (n - tn)
         data[r["family"], key[1], r["trace"]][r["config"]] = (100 * (n - h) / n, th, after)
 traces = sorted({k[0] for k in raw})
@@ -83,6 +86,7 @@ for how in ("first1m", "common", "best"):
             m = {t: data[fam, cap, t][cfg[t]] for t in traces}
             picked[how, cap, fam] = cfg
             mean = sum(v[0] for v in m.values()) / len(traces)
+            ds = [dup[t, cap, fam, cfg[t]] for t in traces] if fam.startswith("bank") else []
             rows.append({
                 "select": how, "capacity": cap, "family": fam, "miss_pct": f"{mean:.4f}",
                 "vs_vpc_pct": f"{100 * (mean / base - 1):+.1f}",
@@ -90,6 +94,8 @@ for how in ("first1m", "common", "best"):
                 "better_traces": sum(m[t][0] < ref[t][0] for t in traces),
                 "worst_vs_vpc_pct": f"{max(100 * (m[t][0] / ref[t][0] - 1) for t in traces):+.1f}",
                 "after_1m_miss_pct": f"{sum(v[2] for v in m.values()) / len(traces):.4f}",
+                "dup_miss_share_pct": f"{sum(d[0] for d in ds) / len(ds):.1f}" if ds else "",
+                "dup_lines_share_pct": f"{sum(d[1] for d in ds) / len(ds):.1f}" if ds else "",
                 "configs": " ".join(f"{c}x{n}" for c, n in collections.Counter(cfg.values()).most_common(4)),
             })
 with (a.out / "summary.csv").open("w", newline="") as f:

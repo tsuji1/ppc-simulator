@@ -141,6 +141,38 @@ func TestShortEntryIsNotDuplicated(t *testing.T) {
 	}
 }
 
+// 同じ /12 の下の /16 が 12 個。制限ありだと /12 の bank の 1 set（8 way）にしか入らず、順に引くと全部ミスする。
+func TestAnyLetsShortEntryUseAllBanks(t *testing.T) {
+	var p [][2]uint32
+	for r := 0; r < 100; r++ {
+		for i := uint32(0); i < 12; i++ {
+			p = append(p, [2]uint32{10<<24 | i<<16, 16})
+		}
+	}
+	tr := mk(p...)
+	if r := runBanks(tr, 4096, 16, 0, []int{12, 22}, "lru"); r.hits != 0 {
+		t.Errorf("制限あり: %d", r.hits)
+	}
+	for _, pol := range []string{"any", "anyrr"} {
+		if r := runBanks(tr, 4096, 16, 0, []int{12, 22}, pol); r.hits < 1150 {
+			t.Errorf("%s: %d", pol, r.hits)
+		}
+	}
+}
+
+// 1 つの /10 を /20 の bank だけに入れると、初回以外のミスはすべて重複格納になる。
+func TestDuplicateCounters(t *testing.T) {
+	var p [][2]uint32
+	for i := uint32(0); i < 1000; i++ {
+		p = append(p, [2]uint32{10<<24 | i<<12, 10})
+	}
+	r := runBanks(mk(p...), 65536, 16, 0, []int{20}, "any")
+	miss := 1000 - r.hits
+	if miss < 2 || r.dupInserts != miss-1 || r.lines != miss || r.dups != miss-1 {
+		t.Errorf("miss %d %+v", miss, r)
+	}
+}
+
 func TestVictimBufferHoldsOverflow(t *testing.T) {
 	tr := concentrated(50)
 	h := runSingle(tr, 4096, 16, 0, single{lenOf: func(int) int { return 16 }, victim: 64}).hits
