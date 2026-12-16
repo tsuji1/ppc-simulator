@@ -1,0 +1,31 @@
+# #163 bank ごとに違う L の 4 bank で、追い出す entry の選び方を比べる（条件は issue163_set_concentration.toml と同じ）。banana で実行する。
+name = "bank4-replacement"
+issue = 163
+note = "4 bank の追い出し方の比較（正確な LRU、粗い時刻 2〜8 bit、1 bit、bank を乱数・順番で選んでその中の LRU）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+]
+outputs = ["out/issue163_bank_repl"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+ONLY = "^(vpc|nodup|noconc|oracle|fa|bank4-.*)$"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "compare"
+argv = [
+  "bash", "scripts/run_set_concentration.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+  "out/issue163_bank_repl",
+]

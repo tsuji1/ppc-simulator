@@ -22,6 +22,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -195,6 +197,8 @@ func runSingle(t *trace, capacity, way, trainN int, s single) result {
 //	deep: 候補のうち L が最大の bank
 //	any:  p によらず全 bank で最も古いもの（重複格納を許す）
 //	anyrr: p によらず全 bank を順番に選び、その中の LRU（重複格納を許す）
+//	rand: 候補の bank を乱数で選び、その中の LRU。anyrand: 全 bank から乱数で選び、その中の LRU
+//	ほか: approx を参照（どれも全 bank が候補）
 func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) result {
 	nb := len(ls)
 	w := way / nb
@@ -203,6 +207,14 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 	c := counter{trainN: trainN}
 	rr := 0
 	copies := map[line]uint64{} // 同じ entry（ts は 0 にそろえる）が今いくつ入っているか
+	ap := newApprox(policy, capacity)
+	rng := uint32(2463534242) // xorshift32。結果が毎回同じになるよう seed は固定
+	random := func(n int) int {
+		rng ^= rng << 13
+		rng ^= rng >> 17
+		rng ^= rng << 5
+		return int(uint64(rng) * uint64(n) >> 32)
+	}
 	var base [16]int
 	for i, dst := range t.dst {
 		now := uint32(i + 1)
@@ -212,6 +224,9 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 			set := a[base[b] : base[b]+w]
 			if k := find(set, dst); k >= 0 {
 				set[k].ts = now
+				if ap != nil {
+					ap.touch(base[b] + k)
+				}
 				hit = true
 				break
 			}
@@ -243,12 +258,20 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 			first = rr % n
 			n = first + 1
 			rr++
+		case "rand":
+			first = random(n)
+			n = first + 1
+		case "anyrand":
+			first = random(nb)
+			n = first + 1
 		case "anyrr":
 			first = rr % nb
 			n = first + 1
 			rr++
 		default:
-			panic("unknown policy " + policy)
+			if ap == nil {
+				panic("unknown policy " + policy)
+			}
 		}
 		best := -1
 		for b := first; b < n; b++ {
@@ -256,6 +279,10 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 			if best < 0 || a[k].ts < a[best].ts {
 				best = k
 			}
+		}
+		if ap != nil {
+			best = ap.pick(a, base[:nb], w)
+			ap.inserted(best)
 		}
 		if e := a[best]; e.mask != 0 {
 			e.ts = 0
@@ -443,7 +470,8 @@ func jobs(t *trace, way, trainN int, fibDir string) ([]job, error) {
 		}
 	}
 	bank(2, all, "lru", "rr", "deep", "any")
-	bank(4, []int{8, 10, 12, 14, 16, 18, 20, 22, 24}, "lru", "rr", "deep", "any", "anyrr")
+	bank(4, []int{8, 10, 12, 14, 16, 18, 20, 22, 24}, "lru", "rr", "deep", "any", "anyrr", "rand", "anyrand", "nru", "nrulru",
+		"t2x1", "t2x2", "t2x4", "t4x1", "t4x2", "t4x4", "t6x1", "t6x2", "t6x4", "t8x1", "t8x2", "t8x4", "h2x2", "h4x2")
 	for _, g := range []int{8, 10, 12, 14, 16} {
 		if fibDir != "" {
 			tab, err := readPacked(filepath.Join(fibDir, fmt.Sprintf("fib-address-g%d.packed", g)), g)
@@ -478,6 +506,7 @@ func main() {
 	trainN := flag.Int("train", 1_000_000, "構成を選ぶのに使う先頭の packet 数")
 	way := flag.Int("way", 16, "way 数")
 	par := flag.Int("jobs", 14, "並列数")
+	only := flag.String("only", "", "回す family の正規表現（空なら全部）")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -492,6 +521,9 @@ func main() {
 	f.Close()
 	js, err := jobs(t, *way, *trainN, *fib)
 	die(err)
+	re, err := regexp.Compile(*only)
+	die(err)
+	js = slices.DeleteFunc(js, func(j job) bool { return !re.MatchString(j.family) })
 	caps := []int{4096, 8192, 16384, 32768, 65536}
 	res := make([]result, len(js)*len(caps))
 	var wg sync.WaitGroup
