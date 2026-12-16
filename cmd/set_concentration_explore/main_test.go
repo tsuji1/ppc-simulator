@@ -95,6 +95,19 @@ func concentrated(rounds int) *trace {
 	return mk(p...)
 }
 
+// 8 bank（2-way）・16 bank（1-way）でも、同じ /16 の下の /24 は長い L の bank に散って hit する。
+func TestManyBanks(t *testing.T) {
+	tr := concentrated(200)
+	n := uint64(len(tr.dst))
+	for _, ls := range [][]int{{10, 12, 14, 16, 18, 20, 22, 24}, {9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}} {
+		for _, pol := range []string{"any", "t4x1"} {
+			if h := runBanks(tr, 4096, 16, 0, ls, pol).hits; h < n*95/100 {
+				t.Errorf("%d bank %s: %d / %d", len(ls), pol, h, n)
+			}
+		}
+	}
+}
+
 func TestConcentrationIsRemoved(t *testing.T) {
 	tr := concentrated(200)
 	n := uint64(len(tr.dst))

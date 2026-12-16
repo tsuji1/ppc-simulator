@@ -460,8 +460,8 @@ func jobs(t *trace, way, trainN int, fibDir string) ([]job, error) {
 	}
 	one("oracle", "p", func() single { return single{lenOf: entryLen} })
 	add("fa", "fa", func(capacity int) result { return runFA(t, capacity, trainN) })
-	bank := func(n int, from []int, policies ...string) {
-		for _, ls := range subsets(from, n) {
+	bankSets := func(n int, sets [][]int, policies ...string) {
+		for _, ls := range sets {
 			for _, pol := range policies {
 				add(fmt.Sprintf("bank%d-%s", n, pol), "L="+joinInts(ls), func(capacity int) result {
 					return runBanks(t, capacity, way, trainN, ls, pol)
@@ -469,9 +469,26 @@ func jobs(t *trace, way, trainN int, fibDir string) ([]job, error) {
 			}
 		}
 	}
+	bank := func(n int, from []int, policies ...string) { bankSets(n, subsets(from, n), policies...) }
+	// windows は連続した n 個の L（lo..hi の範囲）の組をすべて返す
+	windows := func(n, lo, hi int) [][]int {
+		var out [][]int
+		for s := lo; s+n-1 <= hi; s++ {
+			var v []int
+			for l := s; l < s+n; l++ {
+				v = append(v, l)
+			}
+			out = append(out, v)
+		}
+		return out
+	}
+	even := []int{8, 10, 12, 14, 16, 18, 20, 22, 24}
 	bank(2, all, "lru", "rr", "deep", "any")
-	bank(4, []int{8, 10, 12, 14, 16, 18, 20, 22, 24}, "lru", "rr", "deep", "any", "anyrr", "rand", "anyrand", "nru", "nrulru",
+	bank(4, even, "lru", "rr", "deep", "any", "anyrr", "rand", "anyrand", "nru", "nrulru",
 		"t2x1", "t2x2", "t2x4", "t4x1", "t4x2", "t4x4", "t6x1", "t6x2", "t6x4", "t8x1", "t8x2", "t8x4", "h2x2", "h4x2")
+	// 8 bank（2-way）と 16 bank（1-way）。L は偶数から 8 個、または連続した長さ
+	bankSets(8, append(subsets(even, 8), windows(8, 9, 24)...), "lru", "any", "t4x1")
+	bankSets(16, windows(16, 1, 24), "any", "t4x1")
 	for _, g := range []int{8, 10, 12, 14, 16} {
 		if fibDir != "" {
 			tab, err := readPacked(filepath.Join(fibDir, fmt.Sprintf("fib-address-g%d.packed", g)), g)

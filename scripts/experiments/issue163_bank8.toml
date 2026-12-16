@@ -1,0 +1,31 @@
+# #163 bank ごとに違う L の方式で、bank 数を 8・16 に増やした場合を比べる（条件は issue163_set_concentration.toml と同じ）。banana で実行する。
+name = "bank8-bank16"
+issue = 163
+note = "bank 数を 8（2-way）・16（1-way）に増やした場合の比較（4 bank の any・t4x1 と並べる）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+]
+outputs = ["out/issue163_bank8"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+ONLY = "^(vpc|nodup|noconc|oracle|fa|bank4-(lru|any|t4x1)|bank8-.*|bank16-.*)$"
+
+[[steps]]
+name = "bank8-bank16"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "bank8-bank16"
+argv = [
+  "bash", "scripts/run_set_concentration.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+  "out/issue163_bank8",
+]
