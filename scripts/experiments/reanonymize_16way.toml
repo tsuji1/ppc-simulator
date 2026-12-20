@@ -1,0 +1,49 @@
+# #170: New York dirB のヒット率が低いのが、匿名化の鍵の引きによるものかを調べる。
+# - New York dirB（匿名化済み）に Crypto-PAn を鍵 5 通りでもう一度掛ける。逆方向の dirA も 3 通り
+# - 対照: 非匿名の WIDE 2 本に同じ匿名化を 5 通り掛け、1 回目の匿名化でヒット率がどれだけ動くかを見る
+# k0 は宛先を変えない確認用で、最終比較（run 20261202-122945-95e497）と同じ値になるはず。
+# 条件は修論の評価条件（16-way、/1〜/24、先頭 10M packet）。
+# banana で実行する: researchctl run scripts/experiments/reanonymize_16way.toml
+name = "reanonymize-16way"
+issue = 170
+note = "#170 New York dirB・dirA と非匿名 WIDE に Crypto-PAn を鍵を変えて掛けたときのヒット率（16-way、/1〜/24、4K・16K・32K）"
+cwd = "/home/tsuji/yuzugon/osada-ppc-simulator"
+inputs = [
+  "scripts/experiments/reanonymize_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rrc11.bview.20190117.1600.unique.rule",
+  "/home/tsuji/yuzugon/rules/rib.20250927.0600.unique.rule",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+]
+outputs = ["out/reanonymize_16way"]
+metrics = "out/reanonymize_16way/summary/hitrate.csv"
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+CAPACITIES = "4096 16384 32768"
+
+[[steps]]
+name = "test-go"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "-v", "./cmd/remap_trace_fib/"]
+
+[[steps]]
+name = "test-summarize"
+kind = "test"
+argv = ["python3", "scripts/test_summarize_nyc_minutes.py"]
+
+[[steps]]
+name = "sweep"
+argv = ["bash", "scripts/run_reanonymize.sh", "scripts/experiments/reanonymize_traces.tsv", "out/reanonymize_16way", "8"]
+
+[[steps]]
+name = "summarize"
+argv = [
+  "python3", "scripts/summarize_nyc_minutes.py",
+  "--input-dir", "out/reanonymize_16way",
+  "--other-hitrate", "run:20261202-122945-95e497/outputs/out/final_entry_tag_1_24_16way/hitrate",
+  "--output-dir", "out/reanonymize_16way/summary",
+]

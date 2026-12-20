@@ -13,6 +13,9 @@
 //	r2-block : BMCache type.  Every distinct destination /24 is mapped one-to-one to
 //	           a random /24 inside a uniformly chosen FIB prefix (length <= 24), and
 //	           the lower 8 bits are kept, so addresses sharing a /24 still share one.
+//	cryptopan: standard Crypto-PAn (prefix-preserving, AES-128) with a key derived
+//	           from the seed (#170).  Both popularity and prefix sharing are kept.
+//	identity : destinations are unchanged (control).
 package main
 
 import (
@@ -57,7 +60,7 @@ func runRemap(args []string) {
 	input := fs.String("input-trace", "", "input pcap or text trace")
 	output := fs.String("output-trace", "", "output text trace")
 	mappingOut := fs.String("mapping-out", "", "mapping CSV (.csv.gz); empty disables")
-	method := fs.String("method", "r1-addr", "r1-addr or r2-block")
+	method := fs.String("method", "r1-addr", "r1-addr, r2-block, cryptopan or identity")
 	maxPackets := fs.Uint64("max", 10000000, "valid TCP/UDP IPv4 packets to process")
 	seed := fs.Int64("seed", 1, "random seed")
 	fs.Parse(args)
@@ -101,6 +104,18 @@ func runRemap(args []string) {
 	used := make(map[uint32]struct{}, len(keys))
 	var pool []rulePrefix
 	switch *method {
+	case "identity":
+		for _, key := range keys {
+			mapping[key] = key
+		}
+	case "cryptopan":
+		anonymizer, err := newCryptoPAn(cryptoPAnKey(*seed))
+		if err != nil {
+			fatalf("cryptopan: %v", err)
+		}
+		for _, key := range keys {
+			mapping[key] = anonymizer.anonymize(key)
+		}
 	case "r1-addr", "r2-block":
 		// The default route is excluded: a remapped destination must hit a real route.
 		for _, prefix := range rules.prefixes {
@@ -112,6 +127,9 @@ func runRemap(args []string) {
 		fatalf("unknown method %q", *method)
 	}
 	for _, key := range keys {
+		if len(pool) == 0 {
+			break // identity・cryptopan は mapping を作り終えている
+		}
 		for attempt := 0; ; attempt++ {
 			if attempt > 1000 {
 				fatalf("could not find an unused target for %08x", key)
