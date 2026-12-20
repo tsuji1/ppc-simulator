@@ -52,9 +52,9 @@ func TestMaskTop(t *testing.T) {
 }
 
 func TestLeafIndex(t *testing.T) {
-	// 10.0.0.0/8 の中に 10.1.2.0/24 がある
+	// 10.0.0.0/8 の中に 10.1.2.0/24 がある。SearchLongestIP は default route がある前提なので（評価の rule にはすべてある）、ここでも入れる
 	rule := filepath.Join(t.TempDir(), "rule")
-	if err := os.WriteFile(rule, []byte("10.0.0.0 8 a\n10.1.2.0 24 b\n"), 0o644); err != nil {
+	if err := os.WriteFile(rule, []byte("0.0.0.0 0 d\n10.0.0.0 8 a\n10.1.2.0 24 b\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	rt, err := loadRoutingTable(rule)
@@ -65,7 +65,7 @@ func TestLeafIndex(t *testing.T) {
 		"10.5.0.1": 14, // 10.4.0.0/14 には /24 がない、10.0.0.0/13 にはある
 		"10.1.2.3": 24, // /24 そのもの
 		"10.1.3.1": 24, // 10.1.3.0/24 は /24 の隣で、10.1.2.0/23 には /24 がある
-		"11.0.0.1": 8,  // どの prefix にも当たらない（default route なし）。11.0.0.0/8 に長い prefix はない
+		"11.0.0.1": 8,  // default route にだけ当たる。11.0.0.0/8 に長い prefix はない
 	}
 	for ip, want := range cases {
 		if got := leafIndex(ipaddress.NewIPaddress(ip), rt); got != want {
