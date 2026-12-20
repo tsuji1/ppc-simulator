@@ -1,0 +1,47 @@
+# #170: New York（equinix-nyc 2019-01-17）の別の時刻（13:00〜13:50 の 10 分おきと 13:59）・両方向で、
+# 最終比較（修論の評価条件: 16-way、/1〜/24）と同じヒット率を測り、参照の局所性を評価 trace 11 本と比べる。
+# dirB 13:59 は final_entry_tag_1_24_16way（run 20261202-122945-95e497）の New York と同じ値になるはず（確認用）。
+# banana で実行する: researchctl run scripts/experiments/nyc_minutes_16way.toml
+name = "nyc-minutes-16way"
+issue = 170
+note = "#170 New York の 7 時刻 × 両方向の先頭 10M packet のヒット率（16-way、/1〜/24、4K〜32K）と参照の局所性"
+cwd = "/home/tsuji/yuzugon/osada-ppc-simulator"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rrc11.bview.20190117.1600.unique.rule",
+]
+outputs = ["out/nyc_minutes_16way"]
+metrics = "out/nyc_minutes_16way/summary/hitrate.csv"
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+CAPACITIES = "4096 8192 16384 32768"
+NYC_SRC = "/mnt/nas_readonly/network-trace/CAIDA/2019-equinix/data.caida.org/datasets/passive-2019/equinix-nyc/20190117-130000.UTC"
+NYC_RULE = "/home/tsuji/yuzugon/rules/rrc11.bview.20190117.1600.unique.rule"
+
+[[steps]]
+name = "test-go"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/windowed_hitrate/", "./cmd/cut_pcap_windows/", "./cmd/analyze_cache_key_locality/"]
+
+[[steps]]
+name = "test-summarize"
+kind = "test"
+argv = ["python3", "scripts/test_summarize_nyc_minutes.py"]
+
+[[steps]]
+name = "sweep"
+argv = ["bash", "scripts/run_nyc_minutes.sh", "scripts/experiments/final_entry_sweep_traces.tsv", "out/nyc_minutes_16way", "8"]
+
+[[steps]]
+name = "summarize"
+argv = [
+  "python3", "scripts/summarize_nyc_minutes.py",
+  "--input-dir", "out/nyc_minutes_16way",
+  "--other-hitrate", "run:20261202-122945-95e497/outputs/out/final_entry_tag_1_24_16way/hitrate",
+  "--output-dir", "out/nyc_minutes_16way/summary",
+]
