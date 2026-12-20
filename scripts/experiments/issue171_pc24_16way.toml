@@ -1,0 +1,39 @@
+# #171: baseline の PC（/24 だけの 1 層のキャッシュ）を、StatDetail（電力の計算に使う）付きで回す。
+# 構成の一覧は research-routing-table-cache の scripts/select_pc24_configs.py（run 20261220-230927-5b14d2）が #113 の集計から取り出したもの。
+# 条件は #113 の掃引（run 20261207-135532-9e69c7）・issue165_mpc_optimal_16way.toml と同じで、hit 数は #113 と一致するはず（電力の計算で確かめる）。
+# banana の専用 worktree で実行する: researchctl run scripts/experiments/issue171_pc24_16way.toml
+name = "pc24-16way"
+issue = 171
+note = "#171 PC（/24 のみ）を StatDetail 付きで回す（16-way、CRC、4K〜64K）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue171"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "run:20261220-230927-5b14d2/outputs/out/pc24_configs/pc24.tsv",
+]
+outputs = ["out/issue171_pc24_16way"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+CAPACITIES = "4096 8192 16384 32768 65536"
+MP_INDEXES = "crc"
+RESULT_JSON = "1"
+CONFIG_LIST = "/home/tsuji/yuzugon/research-runs/20261220-230927-5b14d2/outputs/out/pc24_configs/pc24.tsv"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep"
+argv = [
+  "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue171_pc24_16way",
+  "4",
+]
