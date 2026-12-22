@@ -538,7 +538,7 @@ func main() {
 	die(err)
 	f.Close()
 	if *mpcOut != "" {
-		die(writeLayers(t, *name, *mpcOut, []int{4096, 8192, 16384, 32768, 65536}, []int{2, 4}, []int{4, 16}, *trainN, *par))
+		die(writeLayers(t, *name, *mpcOut, []int{4096, 8192, 16384, 32768, 65536}, []int{4, 16}, *trainN, *par))
 		return
 	}
 	js, err := jobs(t, *way, *trainN, *fib)

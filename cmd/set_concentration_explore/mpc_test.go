@@ -14,7 +14,7 @@ func refMPC(t *trace, size, way int, ls []int) uint64 {
 	sets := map[key][]uint32{} // /l の値（新しい順）
 	var hits uint64
 	for i, d := range t.dst {
-		at := func(b int) key { return key{b, crcPrefix(d, ls[b]) % uint32(size/way)} }
+		at := func(b int) key { return key{b, crcPrefix(d&maskOf(ls[b]), 32) % uint32(size/way)} }
 		hit := false
 		for b, l := range ls {
 			k := at(b)
@@ -49,7 +49,7 @@ func TestLayersSumToMPC(t *testing.T) {
 		var got uint64
 		lo := 0
 		for _, l := range ls {
-			got += runLayer(tr, 64, 4, 0, lo, l).hits
+			got += runLayer(tr, maskedHash(tr, l), 64, 4, 0, lo, l).hits
 			lo = l
 		}
 		if want := refMPC(tr, 64, 4, ls); got != want || got == 0 {
