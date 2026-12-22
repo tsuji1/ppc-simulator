@@ -52,13 +52,15 @@ def table(title, head, rows):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dir", type=Path, required=True)
+    ap.add_argument("--dir", type=Path, required=True, action="append", help="結果のディレクトリ（複数可。表は --out に書く）")
+    ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--ref-root", type=Path, required=True, help="元の run の <slug>/summary.csv（ieee のミス数を照合する）")
     ap.add_argument("--expect", type=int, required=True, help="あるはずの結果の数")
     a = ap.parse_args()
-    recs = [load(p) for p in sorted((a.dir / "json").glob("*.json"))]
+    recs = [load(p) for d in a.dir for p in sorted((d / "json").glob("*.json"))]
     if len(recs) != a.expect:
         raise SystemExit(f"結果が {len(recs)} 個（{a.expect} 個のはず）")
+    a.out.mkdir(parents=True, exist_ok=True)
     checked = 0
     for r in recs:
         if r["hash"] != "ieee":
@@ -69,7 +71,7 @@ def main():
             if int(ref[c]) != r[f"miss_{k}"]:
                 raise SystemExit(f"元の run と違う: {r['trace']} {r['capacity']} {c} {ref[c]} と {r[f'miss_{k}']}")
             checked += 1
-    with open(a.dir / "attribution.csv", "w", newline="") as f:
+    with open(a.out / "attribution.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(recs[0]))
         w.writeheader()
         w.writerows(recs)
@@ -108,7 +110,7 @@ def main():
     larger = [(r["trace"], r["capacity"], r["hash"]) for r in recs if (r["shap_conc"] > r["shap_dup"]) != (r["direct_conc"] > r["direct_dup"])]
     out += [f"集中と重複の大小が 2 つの方法で逆になる条件: {len(larger)} / {len(recs)} {larger}", ""]
     out += ["平均で集中 > 重複か: " + "、".join(f"{h} {k_(c)} {'はい' if mean(c, h, 'shap_conc') > mean(c, h, 'shap_dup') else 'いいえ'}" for h in hashes for c in caps), ""]
-    (a.dir / "summary.md").write_text("\n".join(out))
+    (a.out / "summary.md").write_text("\n".join(out))
     print("\n".join(out))
 
 

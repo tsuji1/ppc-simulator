@@ -25,4 +25,4 @@ argv = ["bash", "scripts/run_miss_attribution.sh", "scripts/experiments/final_en
 
 [[steps]]
 name = "summary"
-argv = ["python3", "scripts/miss_attribution_summary.py", "--dir", "out/issue171_miss_attribution_smoke", "--ref-root", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all", "--expect", "16"]
+argv = ["python3", "scripts/miss_attribution_summary.py", "--dir", "out/issue171_miss_attribution_smoke", "--ref-root", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all", "--expect", "16", "--out", "out/issue171_miss_attribution_smoke"]

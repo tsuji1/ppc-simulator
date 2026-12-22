@@ -1,0 +1,24 @@
+# #171: VPC のミスの原因の分け方（差し引きの平均）が正しいかを、ミス 1 回ごとの突き合わせとハッシュの変更で確かめる。
+# 条件は元の内訳（run 20261205-221917-b48322）と同じ: 16-way、/1〜/24、先頭 10M packet、CRC32 index、L は先頭 1M で選んだもの。
+# banana で実行する: researchctl run ~/yuzugon/worktrees/osada-missattr/scripts/experiments/issue171_miss_attribution_hash.toml
+name = "miss-attribution-hash"
+issue = 171
+note = "#171 ミスの原因の分け方の確認（実 trace 11 本、ミス 1 回ごとの突き合わせ、CRC32C・murmur3）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-missattr"
+inputs = ["scripts/experiments/final_entry_sweep_traces.tsv", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all"]
+outputs = ["out/issue171_miss_attribution_hash"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+HASHES = "castagnoli mix1"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "joint"
+argv = ["bash", "scripts/run_miss_attribution.sh", "scripts/experiments/final_entry_sweep_traces.tsv", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all", "out/issue171_miss_attribution_hash", "14"]
+
