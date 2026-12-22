@@ -634,6 +634,9 @@ func (cache *UnifiedCache) hashSetIdx(value uint32, skew bool) uint {
 	if skew {
 		return uint(crc32.Checksum(uint32ToBytes(value), skewCRC32Table)) % maxSetIdx
 	}
+	if setHash != nil {
+		return uint(setHash(value)) % maxSetIdx
+	}
 	return uint(crc32.ChecksumIEEE(uint32ToBytes(value))) % maxSetIdx
 }
 

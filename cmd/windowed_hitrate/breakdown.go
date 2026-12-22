@@ -86,6 +86,7 @@ type breakdownState struct {
 	// #163（-match-breakdown）
 	cur      packetInfo
 	matchObs []*matchObserver
+	joint    *jointCounter // -match-joint（#171）
 }
 
 // newBreakdown は warm の PS の構成から解析の状態を作る。PS の構成が無いときはエラー。
@@ -121,6 +122,20 @@ func newBreakdown(opts options, runs []runState) (*breakdownState, error) {
 			uc.InsertObserver = o.onInsert
 			b.matchObs = append(b.matchObs, o)
 		}
+	}
+	if opts.matchJoint {
+		var types []int
+		for _, o := range b.observers {
+			types = append(types, o.cacheIndexType)
+		}
+		if len(runs) != len(types) {
+			return nil, fmt.Errorf("-match-joint は PS（UnifiedCache）の構成だけで使う")
+		}
+		j, err := newJointCounter(types)
+		if err != nil {
+			return nil, err
+		}
+		b.joint = j
 	}
 	if b.keySource == nil {
 		return nil, fmt.Errorf("-breakdown-json には PS（UnifiedCache）の構成が要る")
@@ -166,6 +181,9 @@ func (b *breakdownState) observe(packet *cache.MinPacket) {
 func (b *breakdownState) afterPacket(runs []runState) {
 	for _, o := range b.matchObs {
 		o.after(runs[o.runIndex].lastHit, &b.cur)
+	}
+	if b.joint != nil {
+		b.joint.after(runs, &b.cur)
 	}
 }
 
@@ -230,6 +248,8 @@ type breakdownJSON struct {
 	FAMisses        uint64                  `json:"fa_lru_misses"`
 	Observers       []breakdownObserverJSON `json:"observers"`
 	MatchObservers  []matchObserverJSON     `json:"match_observers,omitempty"`
+	SetHash         string                  `json:"set_hash,omitempty"`
+	Joint           []jointCountJSON        `json:"joint,omitempty"`
 }
 
 // write は最後の途中の window を捨てて（packet 数が window に満たないため）JSON を書く。
@@ -248,6 +268,9 @@ func (b *breakdownState) write(opts options) error {
 			ConfigID: o.configID, CacheIndexType: o.cacheIndexType, Sets: o.sets, Windows: o.windows,
 			Dup: o.sumDup / w, Dispersion: o.sumDispersion / w, Overflow: o.sumOverflow / w, MaxOverMean: o.sumMaxOverMean / w,
 		})
+	}
+	if b.joint != nil {
+		out.SetHash, out.Joint = opts.setHash, b.joint.json()
 	}
 	for _, o := range b.matchObs {
 		out.MatchObservers = append(out.MatchObservers, o.json())

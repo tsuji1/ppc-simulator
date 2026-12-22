@@ -58,6 +58,8 @@ type options struct {
 	breakdownJSON   string
 	breakdownWindow uint64
 	matchBreakdown  bool
+	matchJoint      bool
+	setHash         string
 }
 
 // configResult は -result-json に書く 1 構成分。result は本体 simulator と同じ形式（StatDetail に DepthSum など）。
@@ -292,7 +294,16 @@ func parseOptions() (options, error) {
 	flag.StringVar(&opts.breakdownJSON, "breakdown-json", "", "write the miss breakdown (fully associative LRU, first references) and set load of each PS config as JSON (warm mode only)")
 	flag.Uint64Var(&opts.breakdownWindow, "breakdown-window", 100000, "packets per window for the set load of -breakdown-json")
 	flag.BoolVar(&opts.matchBreakdown, "match-breakdown", false, "with -breakdown-json: classify each PS config's misses (first, dup_first, conflict, capacity) and the cause of evictions (set concentration / duplicate copies, #163)")
+	flag.BoolVar(&opts.matchJoint, "match-joint", false, "with -breakdown-json: count each packet's hit/miss combination over VPC, no-dup, no-conc and Oracle (-ps-index-types 1500+L,1300+L,1400+L,50; #171)")
+	flag.StringVar(&opts.setHash, "set-hash", cache.SetHashIEEE, "hash that selects the set of CRC-indexed PS configs: ieee (default), castagnoli, mix1, mix2 (analysis only, #171)")
 	flag.Parse()
+
+	if err := cache.UseSetHash(opts.setHash); err != nil {
+		return opts, err
+	}
+	if opts.matchJoint && opts.breakdownJSON == "" {
+		return opts, errors.New("-match-joint には -breakdown-json が要る")
+	}
 
 	if opts.ruleFile == "" {
 		return opts, errors.New("-rulefile is required")

@@ -1,0 +1,28 @@
+# #171: VPC のミスの原因の分け方（差し引きの平均）が正しいかを、ミス 1 回ごとの突き合わせとハッシュの変更で確かめる。
+# 条件は元の内訳（run 20261205-221917-b48322）と同じ: 16-way、/1〜/24、先頭 10M packet、CRC32 index、L は先頭 1M で選んだもの。
+# banana で実行する: researchctl run ~/yuzugon/worktrees/osada-missattr/scripts/experiments/issue171_miss_attribution_smoke.toml
+name = "miss-attribution-smoke"
+issue = 171
+note = "#171 分け方の確認の試し（Chicago・San Jose、4K・16K）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-missattr"
+inputs = ["scripts/experiments/final_entry_sweep_traces.tsv", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all"]
+outputs = ["out/issue171_miss_attribution_smoke"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+LABELS = "Chicago,San Jose"
+CAPACITIES = "4096 16384"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "joint"
+argv = ["bash", "scripts/run_miss_attribution.sh", "scripts/experiments/final_entry_sweep_traces.tsv", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all", "out/issue171_miss_attribution_smoke", "14"]
+
+[[steps]]
+name = "summary"
+argv = ["python3", "scripts/miss_attribution_summary.py", "--dir", "out/issue171_miss_attribution_smoke", "--ref-root", "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all", "--expect", "16"]
