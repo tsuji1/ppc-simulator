@@ -524,6 +524,7 @@ func main() {
 	way := flag.Int("way", 16, "way 数")
 	par := flag.Int("jobs", 14, "並列数")
 	only := flag.String("only", "", "回す family の正規表現（空なら全部）")
+	mpcOut := flag.String("mpc-layers", "", "指定すると、方式の比較の代わりに MPC の層ごとの hit 数を出す CSV")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -536,6 +537,10 @@ func main() {
 	t, err := readTrace(f, *maxP)
 	die(err)
 	f.Close()
+	if *mpcOut != "" {
+		die(writeLayers(t, *name, *mpcOut, []int{4096, 8192, 16384, 32768, 65536}, []int{2, 4}, []int{4, 16}, *trainN, *par))
+		return
+	}
 	js, err := jobs(t, *way, *trainN, *fib)
 	die(err)
 	re, err := regexp.Compile(*only)
