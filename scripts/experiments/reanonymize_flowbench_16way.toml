@@ -1,0 +1,48 @@
+# #170: FlowBench の trace（宛先は WIDE 26-03 の経路表から作る）に Crypto-PAn を鍵 5 通りで掛け、ヒット率への影響を見る。
+# trace は最終比較（run 20261202-122945-95e497）と同じ -rd 0.70 1 -fd 1 1 の seed 1〜3。k0 は宛先を変えない確認用。
+# 条件は修論の評価条件（16-way、/1〜/24、先頭 10M packet）で、New York・WIDE の reanonymize_16way.toml と同じ。
+# banana で実行する: researchctl run scripts/experiments/reanonymize_flowbench_16way.toml
+name = "reanonymize-flowbench-16way"
+issue = 170
+note = "#170 FlowBench 3 本に Crypto-PAn を鍵 5 通りで掛けたときのヒット率（16-way、/1〜/24、4K・16K・32K）"
+cwd = "/home/tsuji/yuzugon/osada-ppc-simulator"
+inputs = ["/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule"]
+outputs = ["out/reanonymize_flowbench_16way"]
+metrics = "out/reanonymize_flowbench_16way/summary/hitrate.csv"
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+CAPACITIES = "4096 16384 32768"
+
+[[steps]]
+name = "test-go"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/remap_trace_fib/"]
+
+[[steps]]
+name = "test-summarize"
+kind = "test"
+argv = ["python3", "scripts/test_summarize_nyc_minutes.py"]
+
+[[steps]]
+name = "sweep"
+argv = [
+  "bash", "scripts/run_reanonymize_flowbench.sh",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/reanonymize_flowbench_16way",
+  "8",
+]
+
+[[steps]]
+name = "summarize"
+argv = [
+  "python3", "scripts/summarize_nyc_minutes.py",
+  "--input-dir", "out/reanonymize_flowbench_16way",
+  "--other-hitrate", "run:20261202-122945-95e497/outputs/out/final_entry_tag_1_24_16way/hitrate",
+  "--output-dir", "out/reanonymize_flowbench_16way/summary",
+]

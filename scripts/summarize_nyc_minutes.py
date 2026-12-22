@@ -62,7 +62,7 @@ def main():
 
     sweep = load_sweep(a.input_dir / "sweep" / "hitrate")
     caps = {c for _, c, _ in sweep}
-    sweep += [x for x in load_sweep(a.other_hitrate) if x[1] in caps and not x[0].startswith("FlowBench")]
+    sweep += [x for x in load_sweep(a.other_hitrate) if x[1] in caps]
     with open(a.output_dir / "hitrate.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["trace", "capacity", "packets", "mpc_hit_pct", "vpc_hit_pct", "vpc_l"])
