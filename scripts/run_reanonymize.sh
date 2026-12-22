@@ -5,7 +5,7 @@
 #   SPEC_LIST  TSV: label <TAB> trace <TAB> rule <TAB> 鍵の seed（空白区切り。0 は宛先を変えない確認用）
 #   OUT_DIR    出力先。sweep/（run_final_entry_sweep.sh の出力）、features/<slug>.csv、traces.tsv、logs/
 # 変換した trace の label は「<label> k<seed>」。非匿名 trace の宛先を含むので、一時 directory に置いて終わったら消す。
-# 環境変数の WAY・TAG_LENGTH・IDEAL_TYPE・CAPACITIES は run_final_entry_sweep.sh にそのまま渡る。
+# 環境変数 SKIP_FEATURES=1 で局所性を測らない。WAY・TAG_LENGTH・IDEAL_TYPE・CAPACITIES は run_final_entry_sweep.sh にそのまま渡る。
 set -euo pipefail
 
 spec_list=$(realpath "$1")
@@ -34,7 +34,7 @@ prepare() {
   fi
   "$tmp/remap_trace_fib" remap -rulefile "$rule" -input-trace "$trace" -output-trace "$file" \
     -method "$method" -seed "$seed" -max "$packets" > "$out_dir/logs/$slug.remap.log" 2>&1
-  "$tmp/analyze_cache_key_locality" -rulefile "$rule" -trace "$file" -label "$label k$seed" -max "$packets" \
+  [[ ${SKIP_FEATURES:-0} == 1 ]] || "$tmp/analyze_cache_key_locality" -rulefile "$rule" -trace "$file" -label "$label k$seed" -max "$packets" \
     -output "$out_dir/features/$slug.csv" > "$out_dir/logs/$slug.features.log" 2>&1
   rm -f "${file%.txt}.pcap"
   echo "prepared $label k$seed"

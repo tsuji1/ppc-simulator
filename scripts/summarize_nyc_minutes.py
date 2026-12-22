@@ -7,6 +7,7 @@
 """
 import argparse
 import csv
+import re
 from pathlib import Path
 
 TRAIN, TOTAL = 1_000_000, 10_000_000
@@ -29,11 +30,12 @@ def summarize(rows):
             train[r["config_id"]] = int(r["hits"])
         elif size == TOTAL:
             total[r["config_id"]] = (int(r["hits"]), int(r["packets"]))
-    # -ps-index-types 108..124 が direct index の L=8..24
+    # -ps-index-types の 108..124（direct）・40008..40024（CRC32）が L=8..24。1 つの掃引はどちらか片方
     direct = {}
     for cid, hits in train.items():
-        if cid.startswith("ps-index1"):
-            direct[int(cid.split("-")[1][len("index"):]) - 100] = (hits, cid)
+        m = re.match(r"ps-index(?:1|400)(\d\d)-", cid)
+        if m:
+            direct[int(m[1])] = (hits, cid)
     best = max(direct, key=lambda length: (direct[length][0], -length))
     mpc = [c for c in total if c.startswith("mp-24-18-") and not c.endswith("-direct")]
     if len(mpc) != 1:
@@ -55,14 +57,15 @@ def load_sweep(directory):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input-dir", type=Path, required=True)
-    ap.add_argument("--other-hitrate", type=Path, required=True, help="比較する trace の hitrate directory")
+    ap.add_argument("--other-hitrate", type=Path, help="比較する trace の hitrate directory（省略可）")
     ap.add_argument("--output-dir", type=Path, required=True)
     a = ap.parse_args()
     a.output_dir.mkdir(parents=True, exist_ok=True)
 
     sweep = load_sweep(a.input_dir / "sweep" / "hitrate")
     caps = {c for _, c, _ in sweep}
-    sweep += [x for x in load_sweep(a.other_hitrate) if x[1] in caps]
+    if a.other_hitrate:
+        sweep += [x for x in load_sweep(a.other_hitrate) if x[1] in caps]
     with open(a.output_dir / "hitrate.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["trace", "capacity", "packets", "mpc_hit_pct", "vpc_hit_pct", "vpc_l"])

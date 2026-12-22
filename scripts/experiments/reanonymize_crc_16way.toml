@@ -1,0 +1,68 @@
+# #170: New York の時刻別・方向別のヒット率と、Crypto-PAn を掛け直したときのヒット率を、VPC も CRC32 index にして回す。
+# 修論・発表の図（VPC・MPC とも CRC32 index）と値をそろえるため。FlowBench 3 本にも同じ匿名化を掛ける。
+# これまでの run（VPC は上位 L bit の下位 bit を index にする）: 20261220-224335-b0597d（時刻別）、20261221-005803-b4eb84（再匿名化）
+# New York・WIDE の局所性は index に依らないので上の run の値を使い、ここでは FlowBench だけ測る。
+# NY B 13:59・k0 は CRC32 の最終比較（照合 run 20261211-161954-e25f1d の consistency.csv）と一致するはず。
+# banana で実行する: researchctl run scripts/experiments/reanonymize_crc_16way.toml
+name = "reanonymize-crc-16way"
+issue = 170
+note = "#170 New York の時刻別・再匿名化・FlowBench の再匿名化のヒット率（VPC も CRC32 index、16-way、/1〜/24、4K・16K）"
+cwd = "/home/tsuji/yuzugon/osada-ppc-simulator"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "scripts/experiments/reanonymize_traces.tsv",
+  "/home/tsuji/yuzugon/rules/rrc11.bview.20190117.1600.unique.rule",
+  "/home/tsuji/yuzugon/rules/rib.20250927.0600.unique.rule",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+]
+outputs = ["out/reanonymize_crc_16way"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+VPLC_INDEX = "crc"
+CAPACITIES = "4096 16384"
+NYC_SRC = "/mnt/nas_readonly/network-trace/CAIDA/2019-equinix/data.caida.org/datasets/passive-2019/equinix-nyc/20190117-130000.UTC"
+NYC_RULE = "/home/tsuji/yuzugon/rules/rrc11.bview.20190117.1600.unique.rule"
+
+[[steps]]
+name = "test-go"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/", "./cmd/remap_trace_fib/"]
+
+[[steps]]
+name = "test-summarize"
+kind = "test"
+argv = ["python3", "scripts/test_summarize_nyc_minutes.py"]
+
+[[steps]]
+name = "flowbench"
+argv = [
+  "bash", "scripts/run_reanonymize_flowbench.sh",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/reanonymize_crc_16way/flowbench", "12",
+]
+
+[[steps]]
+name = "summarize-flowbench"
+argv = ["python3", "scripts/summarize_nyc_minutes.py", "--input-dir", "out/reanonymize_crc_16way/flowbench", "--output-dir", "out/reanonymize_crc_16way/summary/flowbench"]
+
+[[steps]]
+name = "reanonymize"
+argv = ["env", "SKIP_FEATURES=1", "bash", "scripts/run_reanonymize.sh", "scripts/experiments/reanonymize_traces.tsv", "out/reanonymize_crc_16way/real", "12"]
+
+[[steps]]
+name = "summarize-real"
+argv = ["python3", "scripts/summarize_nyc_minutes.py", "--input-dir", "out/reanonymize_crc_16way/real", "--output-dir", "out/reanonymize_crc_16way/summary/real"]
+
+[[steps]]
+name = "minutes"
+argv = ["env", "SKIP_FEATURES=1", "bash", "scripts/run_nyc_minutes.sh", "scripts/experiments/final_entry_sweep_traces.tsv", "out/reanonymize_crc_16way/minutes", "12"]
+
+[[steps]]
+name = "summarize-minutes"
+argv = ["python3", "scripts/summarize_nyc_minutes.py", "--input-dir", "out/reanonymize_crc_16way/minutes", "--output-dir", "out/reanonymize_crc_16way/summary/minutes"]

@@ -4,7 +4,7 @@
 # 使い方: run_nyc_minutes.sh OTHER_TRACE_LIST OUT_DIR [JOBS]
 #   OTHER_TRACE_LIST  局所性を比べる trace の一覧（label、trace、rule の TSV）。ヒット率は回さない
 #   OUT_DIR           出力先。sweep/（run_final_entry_sweep.sh の出力）、features/<slug>.csv、traces.tsv、sha256.tsv、windows/
-# 環境変数: NYC_SRC（1 分ごとの .pcap.gz の directory）、NYC_RULE、MINUTES、DIRS、CUT_DUR、
+# 環境変数: SKIP_FEATURES（1 で局所性を測らない）、NYC_SRC（1 分ごとの .pcap.gz の directory）、NYC_RULE、MINUTES、DIRS、CUT_DUR、
 #           WAY・TAG_LENGTH・IDEAL_TYPE・CAPACITIES は run_final_entry_sweep.sh にそのまま渡る
 # 各 1 分ファイルの先頭 CUT_DUR だけを一時 directory に展開する（先頭 10M packet しか使わないため）。終わったら消す。
 set -euo pipefail
@@ -57,7 +57,7 @@ features() {
 }
 export -f features
 export tmp out_dir packets
-{ cat "$out_dir/traces.tsv"; grep -v '^#' "$other_list"; } | tr '\t\n' '\0\0' |
+[[ ${SKIP_FEATURES:-0} == 1 ]] || { cat "$out_dir/traces.tsv"; grep -v '^#' "$other_list"; } | tr '\t\n' '\0\0' |
   xargs -0 -n 3 -P "$jobs" bash -c 'features "$@"' _
 
 # ヒット率: 最終比較と同じスクリプト・条件（FlowBench は回さない。第 2・第 3 引数は FlowBench 用で使われない）

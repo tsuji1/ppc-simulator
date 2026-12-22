@@ -25,6 +25,10 @@ class SummarizeTest(unittest.TestCase):
         self.assertEqual(s["vpc_l"], 12)  # 全体では L=18 が上だが、先頭 1M で選ぶ
         self.assertAlmostEqual(s["vpc"], 0.9)
 
+    def test_crc_index_ids(self):
+        rows = [{**r, "config_id": r["config_id"].replace("ps-index1", "ps-index400")} for r in self.rows()]
+        self.assertEqual(summarize(rows)["vpc_l"], 12)
+
     def test_mpc_uses_crc(self):
         self.assertAlmostEqual(summarize(self.rows())["mpc"], 0.8)
 
