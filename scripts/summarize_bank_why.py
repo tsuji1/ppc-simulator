@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """#169: set_concentration_explore -why の CSV から、4 bank でミスが減る理由の表を作る。
 
-平均はすべて trace 11 本の単純平均（trace ごとの割合を出してから平均する）。
+平均は trace 11 本の単純平均（trace ごとの割合を出してから平均する）。古さと混んだ bank の表は、追い出しのない trace を除く。
 --ref は 4 bank の追い出し方を比べた run の by_trace.csv。vpc・bank4-any・bank4-anyrand とミス率・L が一致するか照合する。
 """
 import argparse
@@ -51,6 +51,16 @@ def mean(fn, cfg, cap):
     return sum(fn(d[cfg, cap, t]) for t in traces) / len(traces)
 
 
+def mean_full(fn, cfg, cap, base):
+    """base（追い出しの回数など）が 0 の trace を除いた平均。"""
+    v = [fn(d[cfg, cap, t]) for t in traces if base(d[cfg, cap, t])]
+    return sum(v) / len(v) if v else float("nan")
+
+
+def n_crowded(x):
+    return sum(x["crowded", b, 0] for b in range(5))
+
+
 def table(title, head, rows):
     lines.extend(["", f"## {title}", "", "| " + " | ".join(head) + " |", "|---|" + "---:|" * (len(head) - 1)])
     lines.extend("| " + " | ".join(r) + " |" for r in rows)
@@ -83,12 +93,12 @@ for c in caps:
           [[g] + [f"{mean(lambda x: pct(fn(x), x), g, c):.4f}" for fn in parts.values()] for g in configs])
     table(f"{k}：追い出した entry の古さ（追い出しに対する %。最後に使ってからのミス回数 / 容量）",
           ["構成", "<1/8", "1/8〜1/4", "1/4〜1/2", "1/2〜1", "1〜2", "2〜"],
-          [[g] + [f"{mean(lambda x: 100 * x['victim', b, 0] / x['full', 0, 0], g, c):.1f}" for b in range(6)]
+          [[g] + [f"{mean_full(lambda x: 100 * x['victim', b, 0] / x['full', 0, 0], g, c, lambda x: x['full', 0, 0]):.1f}" for b in range(6)]
            for g in configs])
     table(f"{k}：追い出すとき、最古でも古さ 1/4 未満の（混んだ）bank の数（満杯のときのミスに対する %）",
           ["構成", "0", "1", "2", "3", "4", "平均の数"],
-          [[g] + [f"{mean(lambda x: 100 * x['crowded', b, 0] / x['full', 0, 0], g, c):.1f}" for b in range(5)]
-           + [f"{mean(lambda x: sum(b * x['crowded', b, 0] for b in range(5)) / x['full', 0, 0], g, c):.2f}"]
+          [[g] + [f"{mean_full(lambda x: 100 * x['crowded', b, 0] / n_crowded(x), g, c, n_crowded):.1f}" for b in range(5)]
+           + [f"{mean_full(lambda x: sum(b * x['crowded', b, 0] for b in range(5)) / n_crowded(x), g, c, n_crowded):.2f}"]
            for g in configs if g != "vpc-bankrand" and g != "vpc-wayrand"])
     for g in ("bank4", "bank4-bankrand"):
         rows = []
