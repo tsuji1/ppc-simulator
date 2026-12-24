@@ -525,6 +525,7 @@ func main() {
 	par := flag.Int("jobs", 14, "並列数")
 	only := flag.String("only", "", "回す family の正規表現（空なら全部）")
 	mpcOut := flag.String("mpc-layers", "", "指定すると、方式の比較の代わりに MPC の層ごとの hit 数を出す CSV")
+	whyOut := flag.String("why", "", "指定すると、方式の比較の代わりに、4 bank でミスが減る理由を測った CSV を出す")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -539,6 +540,10 @@ func main() {
 	f.Close()
 	if *mpcOut != "" {
 		die(writeLayers(t, *name, *mpcOut, []int{4096, 8192, 16384, 32768, 65536}, []int{4, 16}, *trainN, *par))
+		return
+	}
+	if *whyOut != "" {
+		die(writeWhy(t, *name, *whyOut, []int{4096, 8192, 16384, 32768, 65536}, *way, *trainN, *par))
 		return
 	}
 	js, err := jobs(t, *way, *trainN, *fib)

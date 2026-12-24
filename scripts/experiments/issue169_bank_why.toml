@@ -1,0 +1,28 @@
+# #169 bank ごとに違う L で引く方式のミスが減る理由と、追い出す bank を乱数で選ぶと悪くなる理由を測る。banana で実行する。
+name = "bank4-why"
+issue = 169
+note = "4 bank でミスが減る理由（skew だけの効果、混んだ bank の数、追い出した entry の古さ、bank ごとの hit）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261216-143111-9783e4/outputs/out/issue163_bank_repl/by_trace.csv",
+]
+outputs = ["out/issue169_bank_why"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "why"
+argv = [
+  "bash", "scripts/run_bank_why.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261216-143111-9783e4/outputs/out/issue163_bank_repl/by_trace.csv",
+  "out/issue169_bank_why",
+]
