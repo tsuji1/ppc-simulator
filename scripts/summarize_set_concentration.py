@@ -21,14 +21,15 @@ a = ap.parse_args()
 # (family, cap, trace) -> {config: (ミス率 %, 先頭 1M の hit 数, 先頭 1M より後のミス率 %)}
 data = collections.defaultdict(dict)
 raw = {}
-dup = {}  # bank 方式: ミスのうち重複格納による割合 %, 最後に残った entry のうち重複の割合 %
+dup = {}  # bank 方式: ミスのうち重複格納による割合 %, 最後に残った entry のうち重複の割合 %, 挿入のうち最も多い bank の割合 %
 for f in sorted(a.csv.glob("*.csv")):
     for r in csv.DictReader(f.open()):
         n, h, tn, th = (int(r[k]) for k in ("packets", "hits", "train_packets", "train_hits"))
         key = (r["trace"], int(r["capacity"]), r["family"], r["config"])
         raw[key] = (th, h)
         if r["family"].startswith("bank"):
-            dup[key] = (100 * int(r["dup_inserts"]) / (n - h), 100 * int(r["dup_lines_end"]) / int(r["lines_end"]))
+            dup[key] = (100 * int(r["dup_inserts"]) / (n - h), 100 * int(r["dup_lines_end"]) / int(r["lines_end"]),
+                        100 * int(r["top_bank_inserts"]) / int(r["inserts"]))
         after = 100 * ((n - tn) - (h - th)) / (n - tn)
         data[r["family"], key[1], r["trace"]][r["config"]] = (100 * (n - h) / n, th, after)
 traces = sorted({k[0] for k in raw})
@@ -96,6 +97,7 @@ for how in ("first1m", "common", "best"):
                 "after_1m_miss_pct": f"{sum(v[2] for v in m.values()) / len(traces):.4f}",
                 "dup_miss_share_pct": f"{sum(d[0] for d in ds) / len(ds):.1f}" if ds else "",
                 "dup_lines_share_pct": f"{sum(d[1] for d in ds) / len(ds):.1f}" if ds else "",
+                "top_bank_share_pct": f"{sum(d[2] for d in ds) / len(ds):.1f}" if ds else "",
                 "configs": " ".join(f"{c}x{n}" for c, n in collections.Counter(cfg.values()).most_common(4)),
             })
 with (a.out / "summary.csv").open("w", newline="") as f:

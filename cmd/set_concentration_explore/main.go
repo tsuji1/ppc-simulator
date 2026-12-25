@@ -118,6 +118,8 @@ type result struct {
 	short       uint64 // bank 方式で、p が最小の L より短く、重複格納になる bank しか選べなかった挿入の数
 	dupInserts  uint64 // bank 方式で、同じ entry がすでに別の場所にあるのに入れた数（重複格納によるミス）
 	lines, dups uint64 // bank 方式で、最後の packet のあとの有効な entry 数と、そのうち重複している分
+	inserts     uint64 // bank 方式で、entry を入れた回数
+	topInserts  uint64 // そのうち、最も多かった bank への回数（均等なら 1/bank 数）
 }
 
 type counter struct {
@@ -190,6 +192,27 @@ func runSingle(t *trace, capacity, way, trainN int, s single) result {
 
 // ---------------------------------------------------------------- bank ごとに違う L
 
+// nearestBank は昇順の ls のうち p に最も近いものの番号を返す。同じ近さなら long のとき長い方、そうでなければ短い方。
+func nearestBank(ls []int, p int, long bool) int {
+	best := 0
+	for b := 1; b < len(ls); b++ {
+		d, e := max(ls[b]-p, p-ls[b]), max(ls[best]-p, p-ls[best])
+		if d < e || d == e && long {
+			best = b
+		}
+	}
+	return best
+}
+
+// nearestTwo は p に近い 2 bank（昇順なので必ず隣どうし）を [first, end) で返す。
+func nearestTwo(ls []int, p int) (first, end int) {
+	b := nearestBank(ls, p, true)
+	if b == 0 || b+1 < len(ls) && ls[b+1]-p <= p-ls[b-1] {
+		return b, min(b+2, len(ls))
+	}
+	return b - 1, b + 1
+}
+
 // runBanks の policy は挿入する bank の決め方。候補は L_b <= p の bank（重複格納にならない）。無ければ L が最小の bank。
 //
 //	lru:  候補の line 全体で最も古いもの
@@ -198,6 +221,8 @@ func runSingle(t *trace, capacity, way, trainN int, s single) result {
 //	any:  p によらず全 bank で最も古いもの（重複格納を許す）
 //	anyrr: p によらず全 bank を順番に選び、その中の LRU（重複格納を許す）
 //	rand: 候補の bank を乱数で選び、その中の LRU。anyrand: 全 bank から乱数で選び、その中の LRU
+//	nearlong・nearshort: L_b が p に最も近い bank（重複格納を許す）。同じ近さなら前者は L の長い方、後者は短い方
+//	near2: p に近い 2 bank の line 全体で最も古いもの（同じ近さなら L の長い方を先に取る）
 //	ほか: approx を参照（どれも全 bank が候補）
 func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) result {
 	nb := len(ls)
@@ -206,6 +231,7 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 	a := make([]line, capacity)
 	c := counter{trainN: trainN}
 	rr := 0
+	inserts := make([]uint64, nb)
 	copies := map[line]uint64{} // 同じ entry（ts は 0 にそろえる）が今いくつ入っているか
 	ap := newApprox(policy, capacity)
 	rng := uint32(2463534242) // xorshift32。結果が毎回同じになるよう seed は固定
@@ -254,6 +280,11 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 			n = nb
 		case "deep":
 			first = n - 1
+		case "nearlong", "nearshort":
+			first = nearestBank(ls, p, policy == "nearlong")
+			n = first + 1
+		case "near2":
+			first, n = nearestTwo(ls, p)
 		case "rr":
 			first = rr % n
 			n = first + 1
@@ -298,6 +329,11 @@ func runBanks(t *trace, capacity, way, trainN int, ls []int, policy string) resu
 		copies[e]++
 		e.ts = now
 		a[best] = e
+		inserts[best/(int(nsets)*w)]++
+	}
+	c.topInserts = slices.Max(inserts)
+	for _, k := range inserts {
+		c.inserts += k
 	}
 	for _, k := range copies {
 		c.lines += k
@@ -484,7 +520,7 @@ func jobs(t *trace, way, trainN int, fibDir string) ([]job, error) {
 	}
 	even := []int{8, 10, 12, 14, 16, 18, 20, 22, 24}
 	bank(2, all, "lru", "rr", "deep", "any")
-	bank(4, even, "lru", "rr", "deep", "any", "anyrr", "rand", "anyrand", "nru", "nrulru",
+	bank(4, even, "lru", "rr", "deep", "nearlong", "nearshort", "near2", "any", "anyrr", "rand", "anyrand", "nru", "nrulru",
 		"t2x1", "t2x2", "t2x4", "t4x1", "t4x2", "t4x4", "t6x1", "t6x2", "t6x4", "t8x1", "t8x2", "t8x4", "h2x2", "h4x2")
 	// 8 bank（2-way）と 16 bank（1-way）。L は偶数から 8 個、または連続した長さ
 	bankSets(8, append(subsets(even, 8), windows(8, 9, 24)...), "lru", "any", "t4x1")
@@ -573,11 +609,11 @@ func main() {
 	w, err := os.Create(*out)
 	die(err)
 	bw := bufio.NewWriter(w)
-	fmt.Fprintln(bw, "trace,capacity,way,family,config,packets,hits,train_packets,train_hits,short_inserts,dup_inserts,lines_end,dup_lines_end")
+	fmt.Fprintln(bw, "trace,capacity,way,family,config,packets,hits,train_packets,train_hits,short_inserts,dup_inserts,lines_end,dup_lines_end,inserts,top_bank_inserts")
 	for k, r := range res {
 		j := js[k%len(js)]
-		fmt.Fprintf(bw, "%s,%d,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d\n", *name, caps[k/len(js)], *way, j.family, j.config,
-			len(t.dst), r.hits, min(*trainN, len(t.dst)), r.train, r.short, r.dupInserts, r.lines, r.dups)
+		fmt.Fprintf(bw, "%s,%d,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", *name, caps[k/len(js)], *way, j.family, j.config,
+			len(t.dst), r.hits, min(*trainN, len(t.dst)), r.train, r.short, r.dupInserts, r.lines, r.dups, r.inserts, r.topInserts)
 	}
 	die(bw.Flush())
 	die(w.Close())

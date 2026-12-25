@@ -216,3 +216,36 @@ func TestReadPacked(t *testing.T) {
 		t.Error("大きさ違いを通した")
 	}
 }
+
+// p に近い bank の選び方。
+func TestNearestBank(t *testing.T) {
+	ls := []int{12, 16, 18, 22}
+	for _, c := range []struct{ p, long, short, first, end int }{
+		{1, 0, 0, 0, 2}, {13, 0, 0, 0, 2}, {14, 1, 0, 0, 2}, {16, 1, 1, 1, 3}, {17, 2, 1, 1, 3},
+		{18, 2, 2, 1, 3}, {20, 3, 2, 2, 4}, {21, 3, 3, 2, 4}, {24, 3, 3, 2, 4},
+	} {
+		first, end := nearestTwo(ls, c.p)
+		if a, b := nearestBank(ls, c.p, true), nearestBank(ls, c.p, false); a != c.long || b != c.short || first != c.first || end != c.end {
+			t.Errorf("/%d: long %d short %d two [%d,%d)", c.p, a, b, first, end)
+		}
+	}
+}
+
+// 全部 /24 なら、近い bank への固定は deep と同じで、挿入は 1 bank に偏る。2 bank では near2 が any と同じ。
+func TestNearPolicies(t *testing.T) {
+	tr := &trace{}
+	for i := uint32(0); i < 20000; i++ {
+		tr.add((i*2654435761)>>12<<8, 24)
+	}
+	tr.prepare()
+	deep := runBanks(tr, 4096, 16, 0, []int{12, 16, 18, 22}, "deep")
+	for _, pol := range []string{"nearlong", "nearshort"} {
+		if r := runBanks(tr, 4096, 16, 0, []int{12, 16, 18, 22}, pol); r != deep || r.topInserts != 20000-r.hits || r.lines > 1024 {
+			t.Errorf("%s: %+v deep %+v", pol, r, deep)
+		}
+	}
+	rt := randomTrace(20000)
+	if a, b := runBanks(rt, 1024, 16, 0, []int{12, 20}, "near2"), runBanks(rt, 1024, 16, 0, []int{12, 20}, "any"); a != b {
+		t.Errorf("near2 %+v any %+v", a, b)
+	}
+}

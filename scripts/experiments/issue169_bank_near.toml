@@ -1,0 +1,31 @@
+# #169 bank ごとに違う L の 4 bank で、L_p に近い L_i の bank へ入れる場合を比べる（条件は issue163_set_concentration.toml と同じ）。banana で実行する。
+name = "bank4-nearest"
+issue = 169
+note = "挿入先を L_p に近い L_i の bank（1 個、または近い 2 個）に絞り、その中の LRU で追い出す場合の比較"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+]
+outputs = ["out/issue169_bank_near"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+ONLY = "^(vpc|nodup|noconc|oracle|fa|bank4-(any|lru|deep|nearlong|nearshort|near2))$"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "compare"
+argv = [
+  "bash", "scripts/run_set_concentration.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261113-142436-f1f28f/outputs/out/issue124_fib_region/private",
+  "run:20261205-221917-b48322/outputs/out/issue163_match_breakdown_sim_all",
+  "out/issue169_bank_near",
+]
