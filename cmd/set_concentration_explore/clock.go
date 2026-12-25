@@ -162,8 +162,8 @@ func runClock(t *trace, next []uint32, capacity, way int, s clockSpec) clockStat
 		m := maskOf(p)
 		a[best] = line{dst & m, m, now}
 		stamp[best] = tick
+		last[best] = inserted // stamp と同じく、時計を進める前の値
 		inserted++
-		last[best] = inserted
 		if s.period > 0 {
 			if count++; count == s.period {
 				count = 0
