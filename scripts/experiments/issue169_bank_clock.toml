@@ -1,0 +1,28 @@
+# #169 bank 共有方式の時刻を 32 bit・1 ミス刻みにした場合と、粗い時刻で足りる理由を測る。banana で実行する。
+name = "bank4-clock"
+issue = 169
+note = "bank 共有方式の時刻：正確な LRU・32 bit で 1 ミスごと・4 bit で容量/16 ミスごと の比較と、違う entry を追い出したときの損得"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261216-143111-9783e4/outputs/out/issue163_bank_repl/by_trace.csv",
+]
+outputs = ["out/issue169_bank_clock"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "clock"
+argv = [
+  "bash", "scripts/run_bank_clock.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261216-143111-9783e4/outputs/out/issue163_bank_repl/by_trace.csv",
+  "out/issue169_bank_clock",
+]
