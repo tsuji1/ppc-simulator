@@ -13,17 +13,17 @@ func TestBank16SameHashEqualsFourBanks(t *testing.T) {
 	}
 }
 
-// 総 entry 数より十分少ない経路なら、空きを先に埋める方式は初回しかミスしない。埋めない方式は使っている entry を追い出す。
+// 置ける場所の数までの経路なら、空きを先に埋める方式は初回しかミスしない。埋めない方式は使っている entry を追い出す。
 func TestBankRandFreeFillsEmptyFirst(t *testing.T) {
 	var p [][2]uint32
 	for r := 0; r < 200; r++ {
-		for i := uint32(0); i < 12; i++ { // 同じ /18 の下の 12 本。bank ごとの set は 4 way しかない
+		for i := uint32(0); i < 16; i++ { // 同じ /18 の下の 16 本。候補の場所もちょうど 16 個で、乱数だと 4 本ずつに分かれずあふれる
 			p = append(p, [2]uint32{10<<24 | i<<8, 24})
 		}
 	}
 	tr := mk(p...)
 	ls := []int{8, 10, 12, 14}
-	if r := runWhy(tr, 4096, 16, whySpec{"", ls, false, "bankrandfree"}); r.misses != 12 || r.full != 0 {
+	if r := runWhy(tr, 4096, 16, whySpec{"", ls, false, "bankrandfree"}); r.misses != 16 || r.full != 0 {
 		t.Errorf("空きを先に埋める: ミス %d、追い出し %d", r.misses, r.full)
 	}
 	if r := runWhy(tr, 4096, 16, whySpec{"", ls, false, "bankrand"}); r.full == 0 {
