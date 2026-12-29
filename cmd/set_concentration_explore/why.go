@@ -16,7 +16,7 @@ type whySpec struct {
 	name   string
 	ls     []int
 	salted bool   // bank ごとに違う hash にする（同じ L でも set の組み合わせが変わる skew だけの効果を見る）
-	policy string // lru: 16 個で最古、bankrand: bank を乱数で選びその中の最古、wayrand: 16 個から乱数
+	policy string // lru: 16 個で最古、bankrand: bank を乱数で選びその中の最古、bankrandfree: 同じだが空きを先に埋める、wayrand: 16 個から乱数（空きを先に埋める）
 }
 
 // ageEdges は古さの区切り。ageBin は 0..len(ageEdges)。
@@ -132,6 +132,11 @@ func runWhy(t *trace, capacity, way int, s whySpec) whyStats {
 		case "bankrand":
 			bank = random(nb)
 			best = old[bank]
+		case "bankrandfree":
+			if oldestTS != 0 { // 空きがあれば bank によらず先に埋める
+				bank = random(nb)
+				best = old[bank]
+			}
 		case "wayrand":
 			if oldestTS != 0 {
 				r := random(way)

@@ -563,6 +563,7 @@ func main() {
 	mpcOut := flag.String("mpc-layers", "", "指定すると、方式の比較の代わりに MPC の層ごとの hit 数を出す CSV")
 	whyOut := flag.String("why", "", "指定すると、方式の比較の代わりに、4 bank でミスが減る理由を測った CSV を出す")
 	clockOut := flag.String("clock", "", "指定すると、方式の比較の代わりに、時刻の細かさと bit 数を変えて測った CSV を出す")
+	bank16Out := flag.String("bank16", "", "指定すると、方式の比較の代わりに、L の種類・hash・追い出し方を分けて測った CSV を出す")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -585,6 +586,10 @@ func main() {
 	}
 	if *clockOut != "" {
 		die(writeClock(t, *name, *clockOut, []int{4096, 8192, 16384, 32768, 65536}, *way, *trainN, *par))
+		return
+	}
+	if *bank16Out != "" {
+		die(writeBank16(t, *name, *bank16Out, []int{4096, 8192, 16384, 32768, 65536}, *way, *trainN, *par))
 		return
 	}
 	js, err := jobs(t, *way, *trainN, *fib)

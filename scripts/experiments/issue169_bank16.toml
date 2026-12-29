@@ -1,0 +1,28 @@
+# #169 L_i の種類（1・4・16 種）、同じ L_i の way の hash、追い出し方（LRU・乱数）を分けて比べる。banana で実行する。
+name = "bank16-4x4"
+issue = 169
+note = "16 bank（4 種の L_i × 4）を、hash を変えるか・LRU か乱数かで比べる。4 bank の乱数で空きを先に埋める場合も測る"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261216-143111-9783e4/outputs/out/issue163_bank_repl/by_trace.csv",
+]
+outputs = ["out/issue169_bank16"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "bank16"
+argv = [
+  "bash", "scripts/run_bank16.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261216-143111-9783e4/outputs/out/issue163_bank_repl/by_trace.csv",
+  "out/issue169_bank16",
+]
