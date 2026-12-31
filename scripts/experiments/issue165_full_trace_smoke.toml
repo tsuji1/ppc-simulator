@@ -1,0 +1,47 @@
+# #165: 全区間の掃引（issue165_full_trace_sweep.toml）の前の確認。
+# - sweep: 短い 2 本だけを本番と同じ設定で回す。Chicago は全長が 10M 未満なので、前の掃引（run 20261211-103849-665fc6）と
+#   完全に一致するはず。Academic B は 10M を超えるので、先頭 10M の window の和が前と一致するはず
+# - capinfos: pcap が途中で切れていないか（切れていると windowed_hitrate は読み込みエラーで止まる）
+# banana で実行する: researchctl run --no-comment scripts/experiments/issue165_full_trace_smoke.toml
+name = "full-trace-smoke"
+issue = 165
+note = "#165 全区間の掃引の前の確認（短い 2 本での動作・時間・メモリ、pcap の切れ）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-full"
+inputs = ["scripts/experiments/full_trace_smoke_traces.tsv"]
+outputs = ["out/issue165_full_trace_smoke/hitrate"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+VPLC_INDEX = "crc"
+CAPACITIES = "4096 65536"
+WAY = "16"
+PACKETS = "0"
+FB_SEEDS = ""
+
+[[steps]]
+name = "sweep"
+argv = [
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/full_trace_smoke_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_full_trace_smoke",
+  "4",
+]
+
+[[steps]]
+name = "capinfos"
+argv = [
+  "capinfos", "-c", "-u", "-T",
+  "/home/tsuji/yuzugon/pcap/equinix-sanjose.dirA.20140320-132400.UTC.anon.pcap",
+  "/home/tsuji/yuzugon/pcap/equinix-nyc.dirB.20190117-135900.UTC.anon.pcap",
+  "/home/tsuji/yuzugon/pcap/caida100g/20250320-130000.dira.anon.first10s.pcap",
+  "/home/tsuji/yuzugon/pcap/caida100g/20250320-130000.dirb.anon.first10s.pcap",
+  "/home/tsuji/yuzugon/pcap/caida100g/20251120-130000.dira.anon.first10s.pcap",
+  "/home/tsuji/yuzugon/pcap/non-anon/2025-09-27.pcap",
+  "/home/tsuji/yuzugon/pcap/non-anon/2025-12-27.pcap",
+  "/home/tsuji/yuzugon/pcap/non-anon/2026-03-27.pcap",
+]
