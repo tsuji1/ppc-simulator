@@ -1,0 +1,35 @@
+# #169 bank 共有方式でミスが減る理由を説明するスライドの図。Chicago だけ、組ごとの今の VPC のミス数を測り足す。banana で実行する。
+name = "bank-cause-figs"
+issue = 169
+note = "ミスの原因、原因ごとの減り、hash だけ変えた場合との比較、205 経路の例の図"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private/Chicago.dstleaf",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+]
+outputs = ["out/issue169_bank_cause_figs"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "chicago"
+argv = [
+  "/usr/local/go/bin/go", "run", "./cmd/set_concentration_explore",
+  "-trace", "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private/Chicago.dstleaf",
+  "-name", "Chicago", "-jobs", "8", "-cause", "out/issue169_bank_cause_figs/Chicago.csv",
+]
+
+[[steps]]
+name = "plot"
+argv = [
+  "/home/tsuji/yuzugon/ppc-result-viewer/.venv/bin/python", "scripts/plot_bank_cause.py",
+  "--csv", "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+  "--group", "out/issue169_bank_cause_figs/Chicago.csv",
+  "--out", "out/issue169_bank_cause_figs",
+]

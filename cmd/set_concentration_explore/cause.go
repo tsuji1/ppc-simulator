@@ -41,6 +41,15 @@ type causeStats struct {
 	same    map[uint32]uint64 // cSame のミスの数。上位 L_i bit ごと
 }
 
+func countTrue(v []bool) (n uint64) {
+	for _, x := range v {
+		if x {
+			n++
+		}
+	}
+	return
+}
+
 func routeKey(dst uint32, p int) uint64 { return uint64(dst&maskOf(p))<<8 | uint64(p) }
 
 // bankHits は、bank ごとに ls の長さで引き、16 個の中で最古を追い出す方式の packet ごとの hit を返す。
@@ -289,8 +298,15 @@ func writeCause(t *trace, name, path string, caps []int, way, trainN, par int) e
 		for r, g := range top {
 			rank[g.id] = r
 		}
+		sem <- struct{}{}
+		own := bankHits(t, c, way, []int{l}, false) // 今の VPC（1 bank）の packet ごとの hit
+		<-sem
+		if n := uint64(len(own)); n-countTrue(own) != st.misses {
+			panic("今の VPC のミス数が、原因を分けた側と合わない")
+		}
 		type info struct {
 			packets uint64
+			vpcMiss uint64
 			miss    [3]uint64
 			routes  map[uint64]bool
 			inputs  [4]map[uint32]bool // bank ごとの、上位 L bit の値の種類（hash への入力の種類）
@@ -311,6 +327,9 @@ func writeCause(t *trace, name, path string, caps []int, way, trainN, par int) e
 			g := &in[r]
 			g.packets++
 			g.routes[routeKey(dst, p)] = true
+			if !own[i] {
+				g.vpcMiss++
+			}
 			for k := range others {
 				if !others[k][i] {
 					g.miss[k]++
@@ -324,6 +343,7 @@ func writeCause(t *trace, name, path string, caps []int, way, trainN, par int) e
 			put("group", r, "same", 0, top[r].n)
 			put("group", r, "packets", 0, g.packets)
 			put("group", r, "routes", 0, uint64(len(g.routes)))
+			put("group", r, "miss", "vpc", g.vpcMiss)
 			for k, n := range otherNames {
 				put("group", r, "miss", n, g.miss[k])
 			}

@@ -2,14 +2,7 @@ package main
 
 import "testing"
 
-func hitCount(h []bool) (n uint64) {
-	for _, x := range h {
-		if x {
-			n++
-		}
-	}
-	return
-}
+func hitCount(h []bool) uint64 { return countTrue(h) }
 
 func causeOf(t *trace, c, l int, others ...[]bool) causeStats {
 	fa := make([]bool, len(t.dst))
