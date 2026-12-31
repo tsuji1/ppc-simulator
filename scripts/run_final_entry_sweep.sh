@@ -12,7 +12,7 @@
 #   FB_SEEDS    FlowBench の seed（既定 "1 2 3"。空にすると FlowBench を作らない）
 #   FB_RD       FlowBench の -rd（既定 "0.70 1"）
 #   FB_FD       FlowBench の -fd（既定 "1 1"）
-#   PACKETS     1 trace で使う packet 数（既定 10000000）
+#   PACKETS     1 trace で使う packet 数（既定 10000000。0 で trace の終わりまで。このとき FB_SEEDS は空にする）
 #   WAY         way 数（既定 8。MPLC の各層・VPLC で同じ。VPLC の -cache-tag-length は TAG_LENGTH を way 数ぶん並べる）
 #   TAG_LENGTH  VPLC に入れる entry の prefix 長の範囲（既定 9-24。1-32 で全長、#152）。MPLC には効かない
 #   IDEAL_TYPE  VPLC ideal の CacheIndexType（既定 2: leaf を 16..24 に収めて index。50: ideal-entry、入れる entry の長さで index）
@@ -37,6 +37,12 @@ fb_seeds=${FB_SEEDS-"1 2 3"}
 fb_rd=${FB_RD:-"0.70 1"}
 fb_fd=${FB_FD:-"1 1"}
 packets=${PACKETS:-10000000}
+# 全体の window。集計側は「最大の window の 1 行」を全体として読むので、全長のときは trace より十分大きい値にする
+whole_window=$packets
+if [[ $packets == 0 ]]; then
+  whole_window=1000000000000
+  if [[ -n $fb_seeds ]]; then echo "PACKETS=0（全長）のときは FB_SEEDS を空にする" >&2; exit 1; fi
+fi
 way=${WAY:-8}
 tag_range=${TAG_LENGTH:-9-24}
 tag_length=$(printf "$tag_range,%.0s" $(seq "$way")); tag_length=${tag_length%,}
@@ -128,7 +134,7 @@ one() {
     extra+=(-breakdown-json "$out_dir/breakdown/${slug}_$cap.json" -breakdown-window "$breakdown_window")
   fi
   "$tmp/bin/windowed_hitrate" -rulefile "$rule" -trace "$trace" -max "$packets" \
-    -windows 1000000,"$packets" -progress-interval 0 -way "$way" -cache-tag-length "$tag_length" \
+    -windows 1000000,"$whole_window" -progress-interval 0 -way "$way" -cache-tag-length "$tag_length" \
     -mp-capacities "$half,$half" -mp-refbits 24,18 -mp-index direct,crc -ps-capacity "$cap" -ps-index-types "$ps_types" \
     -output-dir "$out_dir/hitrate" -output-csv "$out_dir/hitrate/${slug}_$cap.csv" \
     "${extra[@]}" \
@@ -143,7 +149,7 @@ one() {
   echo "done $label $cap"
 }
 export -f one
-export tmp out_dir packets way tag_length ps_types mp_configs result_json breakdown_window
+export tmp out_dir packets whole_window way tag_length ps_types mp_configs result_json breakdown_window
 
 : > "$out_dir/hitrate/labels.tsv"
 while IFS=$'\t' read -r label trace rule; do

@@ -1,0 +1,3 @@
+# #124 の実 trace（label、trace、rule）。#103 と同じ組み合わせ。CAIDA は先頭 10 秒の切り出し（先頭 10M packet しか使わない）
+Academic B 2018-05	/home/tsuji/yuzugon/pcap/sinet2jpix90s_5tuple.txt	/home/tsuji/yuzugon/rules/rrc06.bview.20180502.0000.unique.rule
+Chicago	/home/tsuji/yuzugon/pcap/equinix-chicago.dirB.20140320-140100.UTC.anon.pcap	/home/tsuji/yuzugon/rules/route-views.chicago.rib.20160628.1400.unique.rule

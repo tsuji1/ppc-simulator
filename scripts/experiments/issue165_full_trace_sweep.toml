@@ -1,0 +1,42 @@
+# #165: 修論の評価を、各 trace の先頭 10M packet でなく手元の全区間で回し直す（MPC の代表構成 /24+/18 と VPC、16-way）。
+# 前の掃引 issue165_vpc_crc_sweep.toml（run 20261211-103849-665fc6）の sweep-16way と違うのは次の 2 つだけ。
+# - PACKETS=0（trace の終わりまで）。1M packet ごとの window も全部出すので、先頭を除いた値と、先頭 10M の値（前の掃引と一致するはず）も出せる
+# - FlowBench は回さない（packet 数を決めて作る合成 trace なので「全区間」が無い）
+# 手元の全区間: WIDE は 900 秒、Academic は 90 秒、San Jose・New York は 60 秒、CAIDA 100G は切り出した先頭 10 秒、Chicago は 11.6 秒（前と同じ）
+# 数えるのは IPv4 の TCP・UDP だけ（前の掃引と同じ）。
+# banana で実行する: researchctl run scripts/experiments/issue165_full_trace_sweep.toml
+name = "full-trace-sweep-16way"
+issue = 165
+note = "#165 MPC（/24+/18）と VPC（CRC32 index、L=8..24）・VPC-Oracle を、手元の trace の全区間で回し直す（16-way、4K〜64K、実 trace 11 本）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-full"
+inputs = [
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+]
+outputs = ["out/issue165_full_trace/way16/hitrate"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+VPLC_INDEX = "crc"
+CAPACITIES = "4096 8192 16384 32768 65536"
+WAY = "16"
+PACKETS = "0"
+FB_SEEDS = ""
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep-16way"
+argv = [
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/final_entry_sweep_traces.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_full_trace/way16",
+  "8",
+]
