@@ -34,10 +34,10 @@ var otherNames = []string{"skew-vpcL", "skew", "bank4"}
 
 type causeStats struct {
 	misses uint64
-	count  [cAll][8]uint64 // VPC がミスした packet。原因、ほかの方式の hit
-	onHit  [8]uint64       // VPC が hit した packet
+	count  [cAll][32]uint64 // VPC がミスした packet。原因、ほかの方式の hit
+	onHit  [32]uint64       // VPC が hit した packet
 	// 初回・重複格納以外のミスについて、追い出されたときに set に残った 16 個のうち、上位 L_i bit が同じだった数
-	younger [17][8]uint64
+	younger [17][32]uint64
 	same    map[uint32]uint64 // cSame のミスの数。上位 L_i bit ごと
 }
 

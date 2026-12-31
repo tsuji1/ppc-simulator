@@ -1,0 +1,28 @@
+# #169 bank 共有方式から L_i の長い bank・短い bank を外し、どの原因のミスが戻るかを測る。banana で実行する。
+name = "bank-knock"
+issue = 169
+note = "ミスが減る原因が L_i を 4 種にしたことかを、長い L_i・短い L_i を外して確かめる"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+]
+outputs = ["out/issue169_bank_knock"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "knock"
+argv = [
+  "bash", "scripts/run_bank_knock.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+  "out/issue169_bank_knock",
+]

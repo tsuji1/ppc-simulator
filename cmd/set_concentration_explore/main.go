@@ -570,6 +570,8 @@ func main() {
 	clockOut := flag.String("clock", "", "指定すると、方式の比較の代わりに、時刻の細かさと bit 数を変えて測った CSV を出す")
 	bank16Out := flag.String("bank16", "", "指定すると、方式の比較の代わりに、L の種類・hash・追い出し方を分けて測った CSV を出す")
 	causeOut := flag.String("cause", "", "指定すると、方式の比較の代わりに、今の VPC のミスの原因と、同じ packet がほかの方式で hit したかを突き合わせた CSV を出す")
+	knockOut := flag.String("knock", "", "指定すると、方式の比較の代わりに、bank 共有方式から L_i の長い bank・短い bank を外して測った CSV を出す")
+	knockRef := flag.String("knock-ref", "", "-knock で使う L_i を読む、-cause の CSV")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -592,6 +594,10 @@ func main() {
 	}
 	if *clockOut != "" {
 		die(writeClock(t, *name, *clockOut, []int{4096, 8192, 16384, 32768, 65536}, *way, *trainN, *par))
+		return
+	}
+	if *knockOut != "" {
+		die(writeKnock(t, *name, *knockRef, *knockOut, *way, *par))
 		return
 	}
 	if *causeOut != "" {
