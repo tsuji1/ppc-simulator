@@ -87,13 +87,15 @@ func TestCauseLabels(t *testing.T) {
 	if n, all := only(causeOf(mk(p...), c, 12), cSame); n != 3960 || all != 3960 {
 		t.Errorf("同一入力衝突 %d / %d、期待 3960", n, all)
 	}
-	// 2. 1 本の /16 に、上位 22 bit が違う宛先が来る：全部、重複格納（たまたま同じ set なら hit するので 63 より少ないことはある）
+	// 2. 1 本の /16 に、上位 22 bit が違う宛先が来る：全部、重複格納。ミスは、使われる set の数 − 初回の 1
 	p = nil
+	sets := map[uint32]bool{}
 	for i := uint32(0); i < 64; i++ {
 		p = append(p, [2]uint32{20<<24 | i<<10, 16})
+		sets[crcPrefix(20<<24|i<<10, 22)&63] = true
 	}
-	if n, all := only(causeOf(mk(p...), c, 22), cDup); n != all || all < 30 {
-		t.Errorf("重複格納 %d / %d", n, all)
+	if n, all := only(causeOf(mk(p...), c, 22), cDup); n != all || int(all) != len(sets)-1 || all == 0 {
+		t.Errorf("重複格納 %d / %d、期待 %d", n, all, len(sets)-1)
 	}
 	// 3. 上位 16 bit が全部違うのに、CRC がたまたま同じ set になる /16 が 17 本：別の入力の衝突
 	p = nil

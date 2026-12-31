@@ -7,7 +7,7 @@ mkdir -p "$out"/{csv,bin}
 "${GO:-go}" build -o "$out/bin/set_concentration_explore" ./cmd/set_concentration_explore
 for f in "$in"/*.dstleaf; do
   slug=$(basename "$f" .dstleaf)
-  "$out/bin/set_concentration_explore" -trace "$f" -name "$slug" -jobs "${JOBS:-14}" -cause "$out/csv/$slug.csv"
+  nice -n 10 "$out/bin/set_concentration_explore" -trace "$f" -name "$slug" -jobs "${JOBS:-14}" -cause "$out/csv/$slug.csv"
   echo "done $slug"
 done
 python3 scripts/summarize_bank_cause.py --csv "$out/csv" --ref "$ref" --out "$out"

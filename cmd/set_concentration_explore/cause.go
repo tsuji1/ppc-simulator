@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"fmt"
 	"os"
@@ -205,15 +206,14 @@ func writeCause(t *trace, name, path string, caps []int, way, trainN, par int) e
 	if err != nil {
 		return err
 	}
-	w := bufio.NewWriter(f)
-	fmt.Fprintln(w, "trace,capacity,kind,k1,k2,k3,value")
-	for _, c := range caps {
+	sem := make(chan struct{}, par) // 容量をまたいで、同時に動く計算は par 個まで
+	bufs := make([]bytes.Buffer, len(caps))
+	runCap := func(w *bytes.Buffer, c int) {
 		put := func(kind string, k1, k2, k3 any, v uint64) {
 			fmt.Fprintf(w, "%s,%d,%s,%v,%v,%v,%d\n", name, c, kind, k1, k2, k3, v)
 		}
 		pick := func(cands [][]int, salted bool) []int {
 			miss := make([]uint64, len(cands))
-			sem := make(chan struct{}, par)
 			var wg sync.WaitGroup
 			for i := range cands {
 				wg.Add(1)
@@ -239,10 +239,13 @@ func writeCause(t *trace, name, path string, caps []int, way, trainN, par int) e
 			func() { faEach(t, c, func(i int) { fa[i] = true }) },
 		} {
 			wg.Add(1)
-			go func() { defer wg.Done(); fn() }()
+			sem <- struct{}{}
+			go func() { defer wg.Done(); fn(); <-sem }()
 		}
 		wg.Wait()
+		sem <- struct{}{}
 		st := runCause(t, c, way, l, fa, others)
+		<-sem
 		put("packets", 0, 0, 0, uint64(len(t.dst)))
 		put("misses", "vpc", l, 0, st.misses)
 		for k, ls := range [][]int{vpc, skew, bank} {
@@ -328,6 +331,17 @@ func writeCause(t *trace, name, path string, caps []int, way, trainN, par int) e
 				put("group", r, "inputs", bl, uint64(len(g.inputs[b])))
 			}
 		}
+	}
+	var wg sync.WaitGroup
+	for i, c := range caps {
+		wg.Add(1)
+		go func() { defer wg.Done(); runCap(&bufs[i], c) }()
+	}
+	wg.Wait()
+	w := bufio.NewWriter(f)
+	fmt.Fprintln(w, "trace,capacity,kind,k1,k2,k3,value")
+	for i := range bufs {
+		w.Write(bufs[i].Bytes())
 	}
 	if err := w.Flush(); err != nil {
 		return err
