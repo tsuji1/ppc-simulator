@@ -3,6 +3,7 @@
 # - PACKETS=0（trace の終わりまで）。1M packet ごとの window も全部出すので、先頭を除いた値と、先頭 10M の値（前の掃引と一致するはず）も出せる
 # - FlowBench は回さない（packet 数を決めて作る合成 trace なので「全区間」が無い）
 # 手元の全区間: WIDE は 900 秒、Academic は 90 秒、San Jose・New York は 60 秒、CAIDA 100G は切り出した先頭 10 秒、Chicago は 11.6 秒（前と同じ）
+# 並列数は 12（試走 run 20261231-182945-6b39d7 で 1 本 1.4〜2.6 GB。banana は 16 コア・62 GB）。
 # 数えるのは IPv4 の TCP・UDP だけ（前の掃引と同じ）。
 # banana で実行する: researchctl run scripts/experiments/issue165_full_trace_sweep.toml
 name = "full-trace-sweep-16way"
@@ -38,5 +39,5 @@ argv = [
   "/home/tsuji/yuzugon/tools/Flow-Bench",
   "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
   "out/issue165_full_trace/way16",
-  "8",
+  "12",
 ]
