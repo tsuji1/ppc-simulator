@@ -102,14 +102,14 @@ def causes(out, before, vals):
         y = [before[c][k] for c in caps]
         ax.bar(range(len(caps)), y, 0.62, bottom=base, label=k, **seg(k))
         for i, (b, v) in enumerate(zip(base, y)):
-            if v >= 0.085:
+            if v >= 0.095:
                 ax.text(i, b + v / 2, f"{v:.2f}", ha="center", va="center",
                         color="white" if k in (SAMEIN, ORDINARY, DUPST) else INK)
         for c, v in zip(caps, y):
             vals.append(("1_vpc_causes", f"{c // 1024}K", "今の VPC", k, v))
         base = [b + v for b, v in zip(base, y)]
     for i, b in enumerate(base):
-        ax.text(i, b + 0.02, f"{b:.2f}", ha="center", va="bottom", fontweight="bold")
+        ax.text(i, b + 0.02, f"{b:.3f}", ha="center", va="bottom", fontweight="bold")
     ax.set_xticks(range(len(caps)), [f"{c // 1024}K" for c in caps])
     ax.set(xlabel="総 entry 数", ylabel="ミス率 [%]", ylim=(0, 1.6), yticks=[0, 0.5, 1.0, 1.5])
     ax.grid(axis="y")
@@ -130,9 +130,11 @@ def before_after(out, before, gone, new, vals):
                 v = before[c][k] if who == "今の VPC" else (new["bank4"][c] if k == NEW else before[c][k] - gone["bank4"][c][k])
                 if k == NEW and who == "今の VPC":
                     v = 0.0
+                if v == 0:
+                    continue
                 ax.barh(y, v, 0.74, left=left, label=None if k in seen else k, **seg(k))
                 seen.add(k)
-                if v >= 0.03:
+                if v >= 0.045:
                     ax.text(left + v / 2, y, f"{v:.3f}", ha="center", va="center",
                             color="white" if k in (SAMEIN, ORDINARY, DUPST) else INK, fontsize=18)
                 vals.append(("2_before_after", f"{c // 1024}K", who, k, v))
@@ -197,7 +199,7 @@ def group(out, path, vals):
     routes = d["routes", "0"]
     inputs = [d["inputs", str(x)] for x in l_bank]
     assert l_vpc == 16 and sum(1 for x in l_bank if d["inputs", str(x)] > 16) == 1
-    fig, ax = canvas(5.6)
+    fig, ax = canvas(5.9)
     s = 0.125  # 1 entry の大きさ。3 つの方式で同じ
     x0 = 3.3
 
@@ -206,11 +208,11 @@ def group(out, path, vals):
             for q in range(cols):
                 ax.add_patch(Rectangle((x + q * s, ytop - (r + 1) * s), s, s, facecolor=color, edgecolor="white", linewidth=0.8))
 
-    ax.text(0.3, 5.2, f"上位 16 bit が同じ {routes} 経路を置ける場所（1 マスが 1 entry）", fontsize=18, va="center")
-    ax.text(W - 0.3, 5.2, "ミス（初回を除く）", fontsize=18, va="center", ha="right")
-    line = [(4.45, "今の VPC", "vpc", [(f"/{l_vpc}", 1, 16)], BLUE),
-            (3.35, "hash だけ変える", "skew-vpcL", [(f"/{l_vpc}", 1, 4)] * 4, "#8b8a84"),
-            (1.9, "bank 共有方式", "bank4", [(f"/{x}", n, 4) for x, n in zip(l_bank, inputs)], PURPLE)]
+    ax.text(0.3, 5.5, f"Chicago（16K）：上位 16 bit が同じ {routes} 経路を置ける場所（1 マスが 1 entry）", fontsize=18, va="center")
+    ax.text(W - 0.3, 5.5, "ミス（初回を除く）", fontsize=18, va="center", ha="right")
+    line = [(4.75, "今の VPC", "vpc", [(f"/{l_vpc}", 1, 16)], BLUE),
+            (3.65, "hash だけ変える", "skew-vpcL", [(f"/{l_vpc}", 1, 4)] * 4, "#8b8a84"),
+            (2.2, "bank 共有方式", "bank4", [(f"/{x}", n, 4) for x, n in zip(l_bank, inputs)], PURPLE)]
     for y, name, key, parts, col in line:
         places = sum(n * w for _, n, w in parts)
         miss = d["miss", key] - routes
@@ -228,7 +230,7 @@ def group(out, path, vals):
                 color="#c81e1e" if key == "bank4" else INK)
         vals += [("4_group205", "16K", name, "置ける場所（最大）", places), ("4_group205", "16K", name, "初回を除くミス", miss)]
     vals.append(("4_group205", "16K", "Chicago", "経路数", routes))
-    for y in (3.9, 2.75):
+    for y in (4.2, 3.05):
         ax.plot([0.3, W - 0.3], [y, y], color=GRID, linewidth=1.5)
     save(fig, out, "4_group205")
 
@@ -292,9 +294,9 @@ example(a.out, "5_ordinary",
 example(a.out, "6_duplicate",
         ["/16 の経路 Y 1 本に、いろいろな宛先のパケットが来る", "今の VPC は L$_i$ = 22 とする（宛先の上位 22 bit で set を選ぶ）"],
         ("今の VPC（L$_i$ = 22、4-way）", {(0, 0): "Y", (1, 0): "Y", (2, 0): "Y", (3, 0): "Y"}, {0, 1, 2, 3},
-         "宛先ごとに別の set を見る → そのたびにミス", "同じ経路 Y で何個も場所を使う"),
+         "宛先ごとに別の set → そのたびにミス", "同じ経路 Y で何個も場所を使う"),
         ("bank 共有方式（1-way × 4 bank）", LS, {(0, 1): "Y"}, [{1}, {2}, {0, 3}, {0, 1, 2, 3}],
-         "/12 の bank に 1 個あれば、どの宛先でも hit", "短い L$_i$ の bank では、宛先が違っても同じ set を見る"),
+         "/12 の bank に 1 個あれば、どの宛先でも hit", "宛先が違っても、いつも同じ set を見る"),
         "色つき：経路 Y を置ける場所　　古：しばらく使われていない entry")
 with (a.out / "values.csv").open("w") as f:
     w = csv.writer(f)

@@ -1,0 +1,20 @@
+# #169 bank 共有方式でミスが減る理由を説明するスライドの図だけを描き直す。測定は前の run の出力を使う。banana で実行する。
+name = "bank-cause-figs-replot"
+issue = 169
+note = "ミスの原因、原因ごとの減り、hash だけ変えた場合との比較、205 経路の例の図"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261231-224201-5e8857/outputs/out/issue169_bank_cause_figs/Chicago.csv",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+]
+outputs = ["out/issue169_bank_cause_figs_v2"]
+
+[[steps]]
+name = "plot"
+argv = [
+  "/home/tsuji/yuzugon/ppc-result-viewer/.venv/bin/python", "scripts/plot_bank_cause.py",
+  "--csv", "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+  "--group", "run:20261231-224201-5e8857/outputs/out/issue169_bank_cause_figs/Chicago.csv",
+  "--out", "out/issue169_bank_cause_figs_v2",
+]
+
