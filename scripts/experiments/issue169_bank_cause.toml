@@ -1,0 +1,28 @@
+# #169 今の VPC のミスを 1 回ごとに原因で分け、同じ packet が bank 共有方式・hash だけ変えた方式で hit したかを突き合わせる。banana で実行する。
+name = "bank-cause"
+issue = 169
+note = "bank 共有方式で消えたミスの原因（重複格納・同一入力衝突・別入力の衝突・容量不足）を packet ごとの突き合わせで調べる"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261229-145011-f2ffb1/outputs/out/issue169_bank16/csv",
+]
+outputs = ["out/issue169_bank_cause"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "cause"
+argv = [
+  "bash", "scripts/run_bank_cause.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261229-145011-f2ffb1/outputs/out/issue169_bank16/csv",
+  "out/issue169_bank_cause",
+]

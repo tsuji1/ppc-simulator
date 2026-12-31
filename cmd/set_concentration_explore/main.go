@@ -404,6 +404,13 @@ func readPacked(path string, g int) ([]uint8, error) {
 // ---------------------------------------------------------------- fully associative LRU
 
 func runFA(t *trace, capacity, trainN int) result {
+	c := counter{trainN: trainN}
+	faEach(t, capacity, c.hit)
+	return c.result
+}
+
+// faEach は、同じ entry 数の fully associative LRU で hit した packet ごとに hit を呼ぶ。
+func faEach(t *trace, capacity int, hit func(i int)) {
 	type node struct {
 		key        uint64
 		prev, next int32
@@ -420,7 +427,6 @@ func runFA(t *trace, capacity, trainN int) result {
 		nodes[i].prev, nodes[i].next = 0, h
 		nodes[h].prev, nodes[0].next = i, i
 	}
-	c := counter{trainN: trainN}
 	for i, dst := range t.dst {
 		p := int(t.clen[i])
 		if p <= 0 {
@@ -430,7 +436,7 @@ func runFA(t *trace, capacity, trainN int) result {
 		if k, ok := pos[key]; ok {
 			unlink(k)
 			front(k)
-			c.hit(i)
+			hit(i)
 			continue
 		}
 		var k int32
@@ -446,7 +452,6 @@ func runFA(t *trace, capacity, trainN int) result {
 		pos[key] = k
 		front(k)
 	}
-	return c.result
 }
 
 // ---------------------------------------------------------------- 構成の一覧
@@ -564,6 +569,7 @@ func main() {
 	whyOut := flag.String("why", "", "指定すると、方式の比較の代わりに、4 bank でミスが減る理由を測った CSV を出す")
 	clockOut := flag.String("clock", "", "指定すると、方式の比較の代わりに、時刻の細かさと bit 数を変えて測った CSV を出す")
 	bank16Out := flag.String("bank16", "", "指定すると、方式の比較の代わりに、L の種類・hash・追い出し方を分けて測った CSV を出す")
+	causeOut := flag.String("cause", "", "指定すると、方式の比較の代わりに、今の VPC のミスの原因と、同じ packet がほかの方式で hit したかを突き合わせた CSV を出す")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -586,6 +592,10 @@ func main() {
 	}
 	if *clockOut != "" {
 		die(writeClock(t, *name, *clockOut, []int{4096, 8192, 16384, 32768, 65536}, *way, *trainN, *par))
+		return
+	}
+	if *causeOut != "" {
+		die(writeCause(t, *name, *causeOut, []int{4096, 8192, 16384, 32768, 65536}, *way, *trainN, *par))
 		return
 	}
 	if *bank16Out != "" {
