@@ -15,6 +15,7 @@ MP_INDEXES = "crc"
 PACKETS = "0"
 FB_SEEDS = ""
 JOB_ORDER = "trace"
+GOGC = "50"
 
 [[steps]]
 name = "test"
@@ -30,7 +31,7 @@ argv = ["python3", "scripts/make_mpc_config_list.py", "--traces", "scripts/exper
 name = "sweep-pow2"
 argv = [
   "env", "CAPACITIES=5120 6144 9216 10240 12288 18432 20480 24576 36864 40960 49152", "CONFIG_LIST=out/mpc_pow2_full/pow2/config_list.tsv",
-  "nice", "-n", "10", "bash", "scripts/run_mplc_config_sweep.sh",
+  "bash", "scripts/run_mplc_config_sweep.sh",
   "scripts/experiments/full_trace_traces_long_first.tsv",
   "/home/tsuji/yuzugon/tools/Flow-Bench",
   "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",

@@ -2,6 +2,7 @@
 # - pow2: /24+/p2（p2=8..23）で、各層の entry 数を 2 の冪の違う値にする（1K〜32K、比 1:2・1:4・1:8 とその逆。8K+16K など）。等分は前の掃引にある
 # - pairs: p1・p2（8..24、p1 > p2）の 136 組を、等分の総 4K・16K・64K で。p1 を 24 より短くすると /p1 より長い葉ノードは入らず必ずミスになる
 # 全区間の掃引は issue165_mpc_pow2_full.toml。
+# 全区間の掃引（14 並列、約 40 GB）と同時に動かすので、3 並列・GOGC=50 に抑える（banana は 62 GB・swap 無し）。
 name = "mpc-pow2-10m"
 issue = 165
 note = "#165 MPC の構成追加（2 の冪の非対称な組、p1・p2 の全組）を先頭 10M packet で掃引（16-way、CRC32、実 trace 11 本）"
@@ -17,6 +18,7 @@ MP_INDEXES = "crc"
 PACKETS = "10000000"
 FB_SEEDS = ""
 JOB_ORDER = "trace"
+GOGC = "50"
 
 [[steps]]
 name = "test"
@@ -37,22 +39,22 @@ argv = ["python3", "scripts/make_mpc_config_list.py", "--traces", "scripts/exper
 name = "sweep-pow2"
 argv = [
   "env", "CAPACITIES=5120 6144 9216 10240 12288 18432 20480 24576 36864 40960 49152", "CONFIG_LIST=out/mpc_pow2_10m/pow2/config_list.tsv",
-  "nice", "-n", "10", "bash", "scripts/run_mplc_config_sweep.sh",
+  "bash", "scripts/run_mplc_config_sweep.sh",
   "scripts/experiments/full_trace_traces_long_first.tsv",
   "/home/tsuji/yuzugon/tools/Flow-Bench",
   "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
   "out/mpc_pow2_10m/pow2",
-  "6",
+  "3",
 ]
 
 [[steps]]
 name = "sweep-pairs"
 argv = [
   "env", "CAPACITIES=4096 16384 65536", "CONFIG_LIST=out/mpc_pow2_10m/pairs/config_list.tsv",
-  "nice", "-n", "10", "bash", "scripts/run_mplc_config_sweep.sh",
+  "bash", "scripts/run_mplc_config_sweep.sh",
   "scripts/experiments/full_trace_traces_long_first.tsv",
   "/home/tsuji/yuzugon/tools/Flow-Bench",
   "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
   "out/mpc_pow2_10m/pairs",
-  "6",
+  "3",
 ]
