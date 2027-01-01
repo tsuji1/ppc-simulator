@@ -26,5 +26,5 @@ argv = [
   "/home/tsuji/yuzugon/tools/Flow-Bench",
   "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
   "out/issue165_full_trace/mpc_config",
-  "14",
+  "12",
 ]
