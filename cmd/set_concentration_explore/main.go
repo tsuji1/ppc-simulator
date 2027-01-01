@@ -572,6 +572,7 @@ func main() {
 	causeOut := flag.String("cause", "", "指定すると、方式の比較の代わりに、今の VPC のミスの原因と、同じ packet がほかの方式で hit したかを突き合わせた CSV を出す")
 	knockOut := flag.String("knock", "", "指定すると、方式の比較の代わりに、bank 共有方式から L_i の長い bank・短い bank を外して測った CSV を出す")
 	knockRef := flag.String("knock-ref", "", "-knock で使う L_i を読む、-cause の CSV")
+	longOut := flag.String("long", "", "指定すると、方式の比較の代わりに、経路の長さごとのミス・挿入・hit を数えた CSV を出す（L_i は -knock-ref から読む）")
 	flag.Parse()
 	die := func(err error) {
 		if err != nil {
@@ -598,6 +599,10 @@ func main() {
 	}
 	if *knockOut != "" {
 		die(writeKnock(t, *name, *knockRef, *knockOut, *way, *par))
+		return
+	}
+	if *longOut != "" {
+		die(writeLong(t, *name, *knockRef, *longOut, *way, *par))
 		return
 	}
 	if *causeOut != "" {

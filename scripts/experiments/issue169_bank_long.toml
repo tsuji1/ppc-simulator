@@ -1,0 +1,32 @@
+# #169 経路の長さごとのミス率と、bank ごとの挿入・hit の回数。banana で実行する。
+name = "bank-long"
+issue = 169
+note = "長い経路・短い経路を分けて、構成ごとのミス率と、bank ごとの挿入・hit の回数を数える"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+]
+outputs = ["out/issue169_bank_long"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "count"
+argv = [
+  "bash", "scripts/run_bank_long.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+  "out/issue169_bank_long",
+]
+
+[[steps]]
+name = "summary"
+argv = ["python3", "scripts/summarize_bank_long.py", "--csv", "out/issue169_bank_long/csv", "--out", "out/issue169_bank_long"]
