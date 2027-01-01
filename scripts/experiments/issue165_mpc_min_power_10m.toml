@@ -1,0 +1,43 @@
+# #113・#165: MPC の構成を「/24 4K + /18 8K」の形（各層のエントリ数を 2 の冪で自由に選ぶ、卒論と同じ）で掃引し、電力の計算に使う統計も出す。
+# 各層 1K〜32K、総 4K 以上、比 1:1〜1:8（27 通り）× p2=15..21 の 189 構成。先頭 10M packet（Chicago は全長）、16-way、CRC32。
+# hit 数は run 20261207-135532-9e69c7（等分）・20270101-150027-9d4c19（非対称な組）と一致するはず。今回は RESULT_JSON=1 で層ごとの統計を残す。
+# 3 並列・GOGC=50 なのは、別の全区間の掃引とメモリ（62 GB・swap 無し）を分け合うため。
+name = "mpc-min-power-10m"
+issue = 165
+note = "#165 MPC の電力最小の構成を探すための掃引（各層 1K〜32K、p2=15..21、16-way、CRC32、先頭 10M、実 trace 11 本）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-mpc-pow2"
+inputs = ["scripts/experiments/full_trace_traces_long_first.tsv"]
+outputs = ["out/mpc_min_power_10m"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+MP_INDEXES = "crc"
+PACKETS = "10000000"
+FB_SEEDS = ""
+JOB_ORDER = "trace"
+GOGC = "50"
+RESULT_JSON = "1"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_make_mpc_config_list.py"]
+
+[[steps]]
+name = "list"
+argv = ["python3", "scripts/make_mpc_config_list.py", "--traces", "scripts/experiments/full_trace_traces_long_first.tsv", "--p1", "24", "--p2", "15-21",
+  "--layers", "1024", "2048", "4096", "8192", "16384", "32768", "--ratios", "1", "2", "4", "8", "--total-min", "4096", "--capacities", "4096 5120 6144 8192 9216 10240 12288 16384 18432 20480 24576 32768 36864 40960 49152 65536", "--out", "out/mpc_min_power_10m/config_list.tsv"]
+
+[[steps]]
+name = "sweep"
+argv = [
+  "env", "CAPACITIES=4096 5120 6144 8192 9216 10240 12288 16384 18432 20480 24576 32768 36864 40960 49152 65536", "CONFIG_LIST=out/mpc_min_power_10m/config_list.tsv",
+  "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/full_trace_traces_long_first.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/mpc_min_power_10m",
+  "3",
+]
