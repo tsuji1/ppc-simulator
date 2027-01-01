@@ -1,0 +1,15 @@
+# #169 長い経路・短い経路に分けたミス率の図。banana で実行する。
+name = "bank-long-fig"
+issue = 169
+note = "長い経路・短い経路に分けて、長い L_i・短い L_i がない場合のミス率を並べた図を描く"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = ["run:20270101-194923-9705fd/outputs/out/issue169_bank_long/miss_by_length.csv"]
+outputs = ["out/issue169_bank_long_fig"]
+
+[[steps]]
+name = "plot"
+argv = [
+  "/home/tsuji/yuzugon/ppc-result-viewer/.venv/bin/python", "scripts/plot_bank_long.py",
+  "--csv", "run:20270101-194923-9705fd/outputs/out/issue169_bank_long/miss_by_length.csv",
+  "--out", "out/issue169_bank_long_fig",
+]
