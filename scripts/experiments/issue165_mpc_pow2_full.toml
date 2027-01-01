@@ -1,0 +1,39 @@
+# #113・#165: MPC の 2 の冪の非対称な組（/24+/p2、p2=8..23、1K〜32K、比 1:2・1:4・1:8 とその逆）を、手元の trace の全区間で掃引する。
+# 等分と 1/8 刻みの構成は、別の掃引 issue165_full_trace_mpc_config_sweep.toml で回すので、ここには入れない。
+name = "mpc-pow2-full-trace"
+issue = 165
+note = "#165 MPC の構成追加（2 の冪の非対称な組）を全区間で掃引（16-way、CRC32、実 trace 11 本）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-mpc-pow2"
+inputs = ["scripts/experiments/full_trace_traces_long_first.tsv"]
+outputs = ["out/mpc_pow2_full"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+MP_INDEXES = "crc"
+PACKETS = "0"
+FB_SEEDS = ""
+JOB_ORDER = "trace"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_make_mpc_config_list.py"]
+
+[[steps]]
+name = "list-pow2"
+argv = ["python3", "scripts/make_mpc_config_list.py", "--traces", "scripts/experiments/full_trace_traces_long_first.tsv", "--p1", "24", "--p2", "8-23",
+  "--layers", "1024", "2048", "4096", "8192", "16384", "32768", "--ratios", "2", "4", "8", "--total-min", "4096", "--capacities", "5120 6144 9216 10240 12288 18432 20480 24576 36864 40960 49152", "--out", "out/mpc_pow2_full/pow2/config_list.tsv"]
+
+[[steps]]
+name = "sweep-pow2"
+argv = [
+  "env", "CAPACITIES=5120 6144 9216 10240 12288 18432 20480 24576 36864 40960 49152", "CONFIG_LIST=out/mpc_pow2_full/pow2/config_list.tsv",
+  "nice", "-n", "10", "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/full_trace_traces_long_first.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/mpc_pow2_full/pow2",
+  "14",
+]

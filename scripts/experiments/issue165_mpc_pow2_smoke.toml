@@ -1,0 +1,56 @@
+# #113・#165: MPC の構成追加の試走（Chicago。全長が 6,338,755 packet なので、先頭 10M でも全区間でも同じ）。
+# p1・p2 の全組のうち p1=24 の等分は、前の掃引（run 20261207-135532-9e69c7）にもあるので、照合に使う。
+name = "mpc-pow2-smoke"
+issue = 165
+note = "#165 MPC の構成追加（2 の冪の非対称な組、p1・p2 の全組）の試走（Chicago、16-way、CRC32）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-mpc-pow2"
+inputs = ["scripts/experiments/full_trace_chicago.tsv"]
+outputs = ["out/mpc_pow2_smoke"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+MP_INDEXES = "crc"
+PACKETS = "10000000"
+FB_SEEDS = ""
+JOB_ORDER = "trace"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_make_mpc_config_list.py"]
+
+[[steps]]
+name = "list-pow2"
+argv = ["python3", "scripts/make_mpc_config_list.py", "--traces", "scripts/experiments/full_trace_chicago.tsv", "--p1", "24", "--p2", "8-23",
+  "--layers", "1024", "2048", "4096", "8192", "16384", "32768", "--ratios", "2", "4", "8", "--total-min", "4096", "--capacities", "5120 6144 9216 10240 12288 18432 20480 24576 36864 40960 49152", "--out", "out/mpc_pow2_smoke/pow2/config_list.tsv"]
+
+[[steps]]
+name = "list-pairs"
+argv = ["python3", "scripts/make_mpc_config_list.py", "--traces", "scripts/experiments/full_trace_chicago.tsv", "--p1", "8-24", "--p2", "8-24",
+  "--layers", "2048", "8192", "32768", "--ratios", "1", "--total-min", "4096", "--capacities", "4096 16384 65536", "--out", "out/mpc_pow2_smoke/pairs/config_list.tsv"]
+
+[[steps]]
+name = "sweep-pow2"
+argv = [
+  "env", "CAPACITIES=5120 6144 9216 10240 12288 18432 20480 24576 36864 40960 49152", "CONFIG_LIST=out/mpc_pow2_smoke/pow2/config_list.tsv",
+  "nice", "-n", "10", "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/full_trace_chicago.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/mpc_pow2_smoke/pow2",
+  "4",
+]
+
+[[steps]]
+name = "sweep-pairs"
+argv = [
+  "env", "CAPACITIES=4096 16384 65536", "CONFIG_LIST=out/mpc_pow2_smoke/pairs/config_list.tsv",
+  "nice", "-n", "10", "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/full_trace_chicago.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/mpc_pow2_smoke/pairs",
+  "3",
+]
