@@ -7,7 +7,7 @@ trace ごとのミス率（--four、run 20261231-211611-efc37a の miss_four_con
 
 出力（--out の下、PDF と PNG。幅 12.2 inch、文字 18pt 以上）:
   A_phenomena  重複格納・同一入力衝突がない場合（比較用、作れない）と bank 共有方式
-  B_factors    行き先を 4 つにしただけの場合（L_i は 1 種）と bank 共有方式
+  B_factors    L_i は 1 種類のまま hash だけ bank ごとに変えた場合と bank 共有方式
   C_li         長い L_i・短い L_i がない場合（hash は同じで L_i だけ変える）
   without.csv・without.md  全容量の値
 """
@@ -26,7 +26,7 @@ GRAY, LIGHT, BLUE, PURPLE = "#8b8a84", "#c9c8c2", "#2a78d6", "#7a5ad6"
 KNOCK = ["hash-only", "all4", "no-long", "no-short", "bank4", "no-long-same", "no-short-same"]  # knock.go と同じ順
 CAPS = [4096, 8192, 16384, 32768, 65536]
 LABEL = {"vpc": "今の VPC", "nodup": "重複格納なし", "nosame": "同一入力衝突なし", "oracle": "両方なし（VPC-Oracle）",
-         "bank4": "bank 共有方式", "hash-only": "行き先を 4 つにするだけ（L_i は 1 種類）",
+         "bank4": "bank 共有方式", "hash-only": "hash だけ bank ごとに変える（L_i は 1 種類）",
          "no-long-same": "長い L_i なし（L_i だけ変える）", "no-short-same": "短い L_i なし（L_i だけ変える）",
          "all4": "L_i 4 種類（hash も bank ごとに変える）", "no-long": "長い L_i なし（hash も bank ごとに変える）",
          "no-short": "短い L_i なし（hash も bank ごとに変える）"}
@@ -96,8 +96,8 @@ def figure(name, items):
 
 figure("A_phenomena", [("vpc", "今の VPC", BLUE), ("nodup", "重複格納なし", LIGHT), ("nosame", "同一入力衝突なし", LIGHT),
                        ("oracle", "両方なし", LIGHT), ("bank4", "bank 共有方式", PURPLE)])
-figure("B_factors", [("vpc", "今の VPC\n（行き先 1 つ・L$_i$ 1 種類）", BLUE), ("hash-only", "行き先だけ 4 つ\n（L$_i$ 1 種類）", GRAY),
-                     ("bank4", "bank 共有方式\n（行き先 4 つ・L$_i$ 4 種類）", PURPLE)])
+figure("B_factors", [("vpc", "今の VPC\n（L$_i$ は 1 種類）", BLUE), ("hash-only", "hash だけ変える\n（L$_i$ は 1 種類）", GRAY),
+                     ("bank4", "bank 共有方式\n（L$_i$ は 4 種類）", PURPLE)])
 figure("C_li", [("bank4", "bank 共有方式", PURPLE), ("no-short-same", "短い L$_i$ なし", GRAY), ("no-long-same", "長い L$_i$ なし", GRAY),
                 ("vpc", "どちらもなし\n（今の VPC と同じ）", BLUE)])
 
