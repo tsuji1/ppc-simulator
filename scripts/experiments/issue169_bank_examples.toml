@@ -1,0 +1,15 @@
+# #169 bank 共有方式の説明に使う例の図（測定はしない）。banana で実行する。
+name = "bank-examples"
+issue = 169
+note = "例の図 3 枚を、set の数と way の数が見える形に描き直す。値は run 20261231-224201-5e8857 の Chicago"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = ["run:20261231-224201-5e8857/outputs/out/issue169_bank_cause_figs/Chicago.csv"]
+outputs = ["out/issue169_bank_examples"]
+
+[[steps]]
+name = "plot"
+argv = [
+  "/home/tsuji/yuzugon/ppc-result-viewer/.venv/bin/python", "scripts/plot_bank_examples.py",
+  "--chicago", "run:20261231-224201-5e8857/outputs/out/issue169_bank_cause_figs/Chicago.csv",
+  "--out", "out/issue169_bank_examples",
+]
