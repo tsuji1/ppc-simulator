@@ -1,0 +1,38 @@
+# #169 「これがない場合のミス率」。hash は同じで L_i だけ変えた場合を足し、ミス率を並べた図を描く。banana で実行する。
+name = "bank-without"
+issue = 169
+note = "長い L_i・短い L_i がない場合（L_i だけ変える）のミス率を測り、ミス率を並べた図を描く"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = [
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+  "run:20261231-211611-efc37a/outputs/out/issue171_miss_four/miss_four_configs_per_trace.csv",
+]
+outputs = ["out/issue169_bank_without"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cmd/set_concentration_explore"]
+
+[[steps]]
+name = "knock"
+argv = [
+  "bash", "scripts/run_bank_knock.sh",
+  "run:20261113-114416-30d4a9/outputs/out/issue124_prefix_probes/private",
+  "run:20261231-223044-948541/outputs/out/issue169_bank_cause/csv",
+  "out/issue169_bank_without",
+]
+
+[[steps]]
+name = "plot"
+argv = [
+  "/home/tsuji/yuzugon/ppc-result-viewer/.venv/bin/python", "scripts/plot_bank_without.py",
+  "--knock", "out/issue169_bank_without/csv",
+  "--four", "run:20261231-211611-efc37a/outputs/out/issue171_miss_four/miss_four_configs_per_trace.csv",
+  "--out", "out/issue169_bank_without",
+]

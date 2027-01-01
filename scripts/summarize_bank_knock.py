@@ -9,9 +9,10 @@ from collections import defaultdict
 
 NOSTORE, COLD, DUP, FIRST, SAME, FA = (1 << i for i in range(6))
 CLASSES = ["避けられない", "容量不足", "同一入力衝突", "普通の衝突", "重複格納"]
-NAMES = ["hash-only", "all4", "no-long", "no-short", "bank4"]
+NAMES = ["hash-only", "all4", "no-long", "no-short", "bank4", "no-long-same", "no-short-same"]
 LABEL = {"hash-only": "L_i は 1 種（hash だけ変える）", "all4": "L_i 4 種（hash も bank ごとに変える）",
-         "no-long": "4 種から長い L_i を外す", "no-short": "4 種から短い L_i を外す", "bank4": "bank 共有方式"}
+         "no-long": "4 種から長い L_i を外す", "no-short": "4 種から短い L_i を外す", "bank4": "bank 共有方式",
+         "no-long-same": "bank 共有方式から長い L_i を外す（hash は同じ）", "no-short-same": "bank 共有方式から短い L_i を外す（hash は同じ）"}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--csv", required=True, type=pathlib.Path)

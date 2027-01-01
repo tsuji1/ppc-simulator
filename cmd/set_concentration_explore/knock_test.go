@@ -18,6 +18,20 @@ func TestKnockLs(t *testing.T) {
 	}
 }
 
+// hash が同じなら、L_i が同じ 4 bank は 16-way の VPC と packet ごとに同じ結果になる。hash を変えると同じにならない。
+func TestSameHashSameLiIsOneBank(t *testing.T) {
+	tr := randomTrace(40000)
+	const c = 1024
+	one := bankHits(tr, c, 16, []int{16}, false)
+	four := []int{16, 16, 16, 16}
+	if !slices.Equal(one, bankHits(tr, c, 16, four, false)) {
+		t.Error("hash が同じなら、今の VPC と同じはず")
+	}
+	if slices.Equal(one, bankHits(tr, c, 16, four, true)) {
+		t.Error("hash を bank ごとに変えたら、違う結果になるはず")
+	}
+}
+
 // 同一入力衝突は長い L_i の bank が、重複格納は短い L_i の bank が消す。
 func TestKnockRestoresExpectedCause(t *testing.T) {
 	const c = 1024

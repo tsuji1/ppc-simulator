@@ -13,8 +13,11 @@ import (
 
 // knock は、bank 共有方式から「今の VPC より長い L_i の bank」か「短い L_i の bank」を外すと、どの原因のミスが戻るかを測る（#169）。
 // 外した bank は、今の VPC と同じ L_i に置き換える（bank の数・way 数・容量は同じ）。
-// hash はどの構成でも bank ごとに変えるので、構成の間で違うのは L_i だけになる。
-var knockNames = []string{"hash-only", "all4", "no-long", "no-short", "bank4"}
+//
+// hash-only・all4・no-long・no-short は、hash を bank ごとに変える。
+// bank4（bank 共有方式そのもの）・no-long-same・no-short-same は、hash がどの bank も同じで、違うのは L_i だけ。
+// このとき L_i が同じ bank どうしは同じ番号の set を引くので、合わせて 1 つの bank（way が足された）と同じになる。
+var knockNames = []string{"hash-only", "all4", "no-long", "no-short", "bank4", "no-long-same", "no-short-same"}
 
 // noLong は L より長い L_i を、noShort は L より短い L_i を、L に置き換える。
 func noLong(ls []int, l int) []int {
@@ -122,6 +125,8 @@ func writeKnock(t *trace, name, refPath, path string, way, par int) error {
 			run(func() { others[2] = bankHits(t, c, way, noLong(r.bank, l), true) })
 			run(func() { others[3] = bankHits(t, c, way, noShort(r.bank, l), true) })
 			run(func() { others[4] = bankHits(t, c, way, r.bank, false) })
+			run(func() { others[5] = bankHits(t, c, way, noLong(r.bank, l), false) })
+			run(func() { others[6] = bankHits(t, c, way, noShort(r.bank, l), false) })
 			run(func() { faEach(t, c, func(i int) { fa[i] = true }) })
 			wg.Wait()
 			sem <- struct{}{}
