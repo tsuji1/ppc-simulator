@@ -1,0 +1,23 @@
+# #165: 修論 6.3 節の 4 構成のミス率を、手元の trace の全区間で数え直す（先頭 10M は #171 の run 20261223-010651-a5a2c3）。
+# VPC（1500+L）と両方なし（50）のミス数は、全区間の掃引 run 20261231-204556-935cc0 の VPC・VPC-Oracle と一致するはず（集計で確かめる）。
+# これは試走用（Chicago だけ）
+name = "full-trace-miss-four-smoke"
+issue = 165
+note = "#165 VPC・重複格納なし・同一入力衝突なし・両方なしのミス数（全区間、16-way、4K〜64K）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-miss4"
+inputs = ["scripts/experiments/full_trace_chicago.tsv", "run:20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way16.tsv"]
+outputs = ["out/issue165_full_trace_miss_four_smoke/csv"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+CAPACITIES = "4096 65536"
+
+[[steps]]
+name = "test"
+kind = "test"
+argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
+
+[[steps]]
+name = "sweep"
+argv = ["bash", "scripts/run_miss_four.sh", "scripts/experiments/full_trace_chicago.tsv", "/home/tsuji/yuzugon/research-runs/20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way16.tsv", "out/issue165_full_trace_miss_four_smoke", "2"]
