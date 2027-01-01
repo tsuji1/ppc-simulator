@@ -1,0 +1,56 @@
+# #165: 修論 6.5 節のウェイ数の感度分析を、手元の trace の全区間で回し直す（4・8・32-way。16-way は run 20261231-204556-935cc0）。
+# 前の掃引 issue165_vpc_crc_sweep.toml（run 20261211-103849-665fc6）と違うのは、PACKETS=0 と、VPC を選んだ L だけにしたこと。
+# L は先頭 1M packet で選ぶので、前の掃引から選んだ L（run 20270101-122258-e5644e）は、全区間で L=8..24 を全部回して選ぶのと同じになる。
+# これは試走用（Chicago だけ。全長が 10M 未満なので前の掃引と一致するはず）
+name = "full-trace-ways-smoke"
+issue = 165
+note = "#165 MPC（/24+/18）と VPC（CRC32 index、先頭 1M で選んだ L）を全区間で回し直す（4・8・32-way、4K〜64K）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-full"
+inputs = ["scripts/experiments/full_trace_chicago.tsv", "run:20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l"]
+outputs = ["out/issue165_full_trace_smoke2/way4/hitrate", "out/issue165_full_trace_smoke2/way8/hitrate", "out/issue165_full_trace_smoke2/way32/hitrate", ]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+TAG_LENGTH = "1-24"
+IDEAL_TYPE = "50"
+VPLC_INDEX = "crc"
+CAPACITIES = "4096 65536"
+PACKETS = "0"
+FB_SEEDS = ""
+
+[[steps]]
+name = "sweep-4way"
+argv = [
+  "env", "WAY=4", "CHOSEN_L=/home/tsuji/yuzugon/research-runs/20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way4.tsv",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/full_trace_chicago.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_full_trace_smoke2/way4",
+  "2",
+]
+
+[[steps]]
+name = "sweep-8way"
+argv = [
+  "env", "WAY=8", "CHOSEN_L=/home/tsuji/yuzugon/research-runs/20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way8.tsv",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/full_trace_chicago.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_full_trace_smoke2/way8",
+  "2",
+]
+
+[[steps]]
+name = "sweep-32way"
+argv = [
+  "env", "WAY=32", "CHOSEN_L=/home/tsuji/yuzugon/research-runs/20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way32.tsv",
+  "bash", "scripts/run_final_entry_sweep.sh",
+  "scripts/experiments/full_trace_chicago.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_full_trace_smoke2/way32",
+  "2",
+]

@@ -1,0 +1,30 @@
+# #113・#165: MPC の構成の掃引（/24+/n、n=8..23、/24 層の割合 1/8..7/8 と /24 だけ）を、手元の trace の全区間で回し直す。
+# 前の掃引（run 20261207-135532-9e69c7、先頭 10M）と違うのは PACKETS=0、index は CRC32 だけ、FlowBench なし、回す順番だけ。構成は増やしていない。
+# banana で実行する: researchctl run scripts/experiments/issue165_full_trace_mpc_config_sweep.toml
+name = "full-trace-mpc-config-sweep"
+issue = 165
+note = "#165 MPC のトレース別構成・共通構成を全区間で選び直すための掃引（16-way、CRC32、4K〜64K）"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-issue165-full"
+inputs = ["scripts/experiments/full_trace_traces_long_first.tsv"]
+outputs = ["out/issue165_full_trace/mpc_config"]
+
+[env]
+GOTOOLCHAIN = "go1.26.1"
+GO = "/usr/local/go/bin/go"
+WAY = "16"
+CAPACITIES = "4096 8192 16384 32768 65536"
+MP_INDEXES = "crc"
+PACKETS = "0"
+FB_SEEDS = ""
+JOB_ORDER = "trace"
+
+[[steps]]
+name = "sweep"
+argv = [
+  "bash", "scripts/run_mplc_config_sweep.sh",
+  "scripts/experiments/full_trace_traces_long_first.tsv",
+  "/home/tsuji/yuzugon/tools/Flow-Bench",
+  "/home/tsuji/yuzugon/rules/rib.20260327.0600.unique.rule",
+  "out/issue165_full_trace/mpc_config",
+  "14",
+]

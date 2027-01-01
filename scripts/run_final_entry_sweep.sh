@@ -19,6 +19,8 @@
 #   VPLC_INDEX  VPLC の set index（既定 direct: 上位 L bit の prefix の下位 bit、CacheIndexType=100+L。
 #               crc: 上位 L bit の prefix の CRC32 % set 数、CacheIndexType=40000+L（window CRC の start 0・幅 L）。#165）
 #   GO          go のパス（PATH にないとき）
+#   CHOSEN_L    trace・総 entry 数ごとに回す L を決めた TSV（label <TAB> 総 entry 数 <TAB> L）。指定すると VPLC は L=8..24 でなくこの L だけを回す。
+#               L は先頭 1M packet で選ぶので、先頭 10M の掃引で選んだ L をそのまま全長に使える（#165）
 #   RESULT_JSON      1 で results/ に StatDetail の JSON を出す（既定 1。0 で出さない。1 構成 50MB ほどになる）
 #   BREAKDOWN_WINDOW 指定すると breakdown/<slug>_<容量>.json に、ミスの内訳（FA LRU・初回参照）と set の偏り（この packet 数の window ごと）を出す
 #   IDEAL_ENTRY_ONLY 1 で VPLC ideal-entry（CacheIndexType=50、entry の長さ 9..24 で index）だけを回す（MPLC・VPLC direct は回さない）。
@@ -55,6 +57,7 @@ case $vplc_index in
 esac
 result_json=${RESULT_JSON:-1}
 breakdown_window=${BREAKDOWN_WINDOW:-}
+chosen_l=${CHOSEN_L:+$(realpath "$CHOSEN_L")}
 script_dir=$(cd "$(dirname "$0")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 fib_flowbench=$repo_dir/third_party/fib-flowbench
@@ -117,12 +120,19 @@ if [[ ${IDEAL_ENTRY_ONLY:-0} == 1 ]]; then
   mp_configs=none
 fi
 echo "ps-index-types $ps_types mp-configs ${mp_configs:-default}" >> "$out_dir/versions.txt"
+if [[ -n $chosen_l ]]; then echo "chosen-l $chosen_l $(sha256sum "$chosen_l" | cut -d" " -f1)" >> "$out_dir/versions.txt"; fi
 
 one() {
   local label=$1 trace=$2 rule=$3 cap=$4
   local half=$((cap / 2))
   local slug
   slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9.-' '_')
+  local types=$ps_types l
+  if [[ -n $chosen_l ]]; then
+    l=$(awk -F"\t" -v t="$label" -v c="$cap" '$1 == t && $2 == c {print $3}' "$chosen_l")
+    if [[ ! $l =~ ^[0-9]+$ ]]; then echo "CHOSEN_L に $label $cap の L が 1 つだけ無い（$l）" >&2; exit 255; fi
+    types=$ideal_type,$((vplc_base + l))
+  fi
   local extra=()
   if [[ $result_json == 1 ]]; then
     extra+=(-result-json "$out_dir/results/${slug}_$cap.json")
@@ -135,7 +145,7 @@ one() {
   fi
   "$tmp/bin/windowed_hitrate" -rulefile "$rule" -trace "$trace" -max "$packets" \
     -windows 1000000,"$whole_window" -progress-interval 0 -way "$way" -cache-tag-length "$tag_length" \
-    -mp-capacities "$half,$half" -mp-refbits 24,18 -mp-index direct,crc -ps-capacity "$cap" -ps-index-types "$ps_types" \
+    -mp-capacities "$half,$half" -mp-refbits 24,18 -mp-index direct,crc -ps-capacity "$cap" -ps-index-types "$types" \
     -output-dir "$out_dir/hitrate" -output-csv "$out_dir/hitrate/${slug}_$cap.csv" \
     "${extra[@]}" \
     > "$out_dir/logs/${slug}_$cap.log" 2>&1 || {
@@ -149,7 +159,7 @@ one() {
   echo "done $label $cap"
 }
 export -f one
-export tmp out_dir packets whole_window way tag_length ps_types mp_configs result_json breakdown_window
+export chosen_l ideal_type vplc_base tmp out_dir packets whole_window way tag_length ps_types mp_configs result_json breakdown_window
 
 : > "$out_dir/hitrate/labels.tsv"
 while IFS=$'\t' read -r label trace rule; do
