@@ -1,0 +1,15 @@
+# #169 L_i を置き換えた実験の図。測定は前の run の出力を使う。banana で実行する。
+name = "bank-knock-fig"
+issue = 169
+note = "長い L_i・短い L_i を今の VPC と同じ L_i に置き換えたときに、消えるミスの割合の図"
+cwd = "/home/tsuji/yuzugon/worktrees/osada-setconc"
+inputs = ["run:20261231-224941-e35372/outputs/out/issue169_bank_knock/csv"]
+outputs = ["out/issue169_bank_knock_fig"]
+
+[[steps]]
+name = "plot"
+argv = [
+  "/home/tsuji/yuzugon/ppc-result-viewer/.venv/bin/python", "scripts/plot_bank_knock.py",
+  "--csv", "run:20261231-224941-e35372/outputs/out/issue169_bank_knock/csv",
+  "--out", "out/issue169_bank_knock_fig",
+]
