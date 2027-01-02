@@ -20,4 +20,4 @@ argv = ["/usr/local/go/bin/go", "test", "./cache/", "./cmd/windowed_hitrate/"]
 
 [[steps]]
 name = "sweep"
-argv = ["bash", "scripts/run_miss_four.sh", "scripts/experiments/full_trace_traces_long_first.tsv", "/home/tsuji/yuzugon/research-runs/20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way16.tsv", "out/issue165_full_trace_miss_four", "4"]
+argv = ["bash", "scripts/run_miss_four.sh", "scripts/experiments/full_trace_traces_long_first.tsv", "/home/tsuji/yuzugon/research-runs/20270101-122258-e5644e/outputs/out/issue165_full_trace/chosen_l/chosen_way16.tsv", "out/issue165_full_trace_miss_four", "12"]
